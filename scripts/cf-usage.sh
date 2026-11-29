@@ -4,9 +4,12 @@
 # Also reports Realtime TURN egress this month (free tier: 1,000 GB/month, resets on the 1st UTC).
 # Usage: scripts/cf-usage.sh [--notify]   (exit 1 when over WARN_PCT, default 50)
 set -euo pipefail
-ACC="${CF_ACCOUNT_ID:?set CF_ACCOUNT_ID (Cloudflare account ID)}"
 LIMIT=100000; WARN_PCT="${WARN_PCT:-50}"
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
+# Account ID: the environment wins, else fall back to the deploy config, so scheduled runs
+# (launchd/cron, which start with a bare environment) don't need it spelled out a second time.
+ACC="${CF_ACCOUNT_ID:-$(sed -n 's/.*"CF_ACCOUNT_ID"[[:space:]]*:[[:space:]]*"\([0-9a-f]\{32\}\)".*/\1/p' "$HERE/server/wrangler.jsonc" 2>/dev/null | head -1)}"
+[ -n "$ACC" ] || { echo "cf-usage: no account ID: set CF_ACCOUNT_ID, or CF_ACCOUNT_ID in server/wrangler.jsonc" >&2; exit 2; }
 TOKEN="${CF_API_TOKEN:-$(cd "$HERE/server" && npx --no-install wrangler auth token 2>/dev/null | tail -1)}"
 D="$(date -u +%F)"; M="$(date -u +%Y-%m-01)"
 Q="{viewer{accounts(filter:{accountTag:\"$ACC\"}){w:workersInvocationsAdaptive(limit:100,filter:{date_geq:\"$D\"}){sum{requests errors} dimensions{scriptName}} do:durableObjectsInvocationsAdaptiveGroups(limit:100,filter:{date_geq:\"$D\"}){sum{requests} dimensions{scriptName}} turn:callsTurnUsageAdaptiveGroups(limit:10000,filter:{date_geq:\"$M\"}){sum{egressBytes ingressBytes}}}}}"

@@ -2,6 +2,9 @@
   "name": "atomconnect-signaling",
   "main": "src/index.ts",
   "compatibility_date": "2025-01-01",
+  // Free plan includes Workers Logs: without this block nothing is retained, so Durable Object
+  // exceptions (which the Worker's own error count never shows) leave no trace to debug.
+  "observability": { "enabled": true, "head_sampling_rate": 1 },
   "durable_objects": {
     "bindings": [
       { "name": "ROOMS", "class_name": "Room" },

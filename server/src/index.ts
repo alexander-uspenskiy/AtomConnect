@@ -211,8 +211,8 @@ export class Room extends DurableObject<Env> {
     server.serializeAttachment({ id, room, seen: now } satisfies Attachment);
 
     const others = this.peers(server);
-    server.send(JSON.stringify({ type: "welcome", id, peers: others.map(idOf) }));
-    for (const p of others) p.send(JSON.stringify({ type: "peer-joined", id }));
+    send(server, JSON.stringify({ type: "welcome", id, peers: others.map(idOf) }));
+    for (const p of others) send(p, JSON.stringify({ type: "peer-joined", id }));
 
     this.notify(
       this.reg().peerJoined(room, id, prev, now, {
@@ -253,11 +253,11 @@ export class Room extends DurableObject<Env> {
     }
     ws.serializeAttachment({ id: from, room, seen: now, st } satisfies Attachment);
     if (msg.type === "stats" || msg.type === "media-event") return;
-    if (msg.type === "ping") return ws.send('{"type":"pong"}');
+    if (msg.type === "ping") return send(ws, '{"type":"pong"}');
     // relay offer/answer/ice/chat to the target peer, or to everyone else
     const out = JSON.stringify({ ...msg, from });
     for (const p of this.peers(ws)) {
-      if (!msg.to || msg.to === idOf(p)) p.send(out);
+      if (!msg.to || msg.to === idOf(p)) send(p, out);
     }
   }
 
@@ -273,7 +273,7 @@ export class Room extends DurableObject<Env> {
   private announceLeft(ws: WebSocket, code: number, reason: string) {
     const att = ws.deserializeAttachment() as Attachment | null;
     const id = att?.id ?? "unknown";
-    for (const p of this.peers(ws)) p.send(JSON.stringify({ type: "peer-left", id }));
+    for (const p of this.peers(ws)) send(p, JSON.stringify({ type: "peer-left", id }));
     this.notify(this.reg().peerLeft(att?.room ?? "", id, code, reason, Date.now()));
   }
 
@@ -285,6 +285,13 @@ export class Room extends DurableObject<Env> {
   private peers(except: WebSocket) {
     return this.live().filter((w) => w !== except);
   }
+}
+
+// A peer that vanished mid-flight makes send() throw. readyState is checked in live(), but the
+// socket can die between that check and the send, and an uncaught throw in a WebSocket handler is
+// counted as a Durable Object error. One dead peer must never fail the message being handled.
+function send(ws: WebSocket, data: string) {
+  try { ws.send(data); } catch { /* peer went away */ }
 }
 
 function idOf(ws: WebSocket): string {
