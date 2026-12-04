@@ -3,7 +3,7 @@ rem AtomConnect network diagnostics for Windows 7+ (PowerShell 2.0 compatible). 
 rem The batch header only runs the PowerShell text below the #PSBEGIN marker, in memory (no .ps1 file, no execution-policy change).
 rem Everything is plain readable text. It only reads system settings and makes network tests; it installs nothing and changes no settings.
 setlocal
-title AtomConnect network diagnostics
+title AtomConnect network diagnostics v1.1
 set "ACFILE=%~f0"
 set "ACDIR=%~dp0"
 powershell.exe -NoProfile -Command "$t=[IO.File]::ReadAllText($env:ACFILE); $i=$t.LastIndexOf('#'+'PSBEGIN'); & ([scriptblock]::Create($t.Substring($i)))"
@@ -20,7 +20,7 @@ exit /b
 # ===================================================================================================
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
-$script:Ver = '1.0'
+$script:Ver = '1.1'
 $script:IsWin = ($env:OS -eq 'Windows_NT')
 $script:rng = New-Object System.Random
 $script:Flags = New-Object System.Collections.ArrayList
@@ -678,6 +678,10 @@ W ('# AtomConnect network diagnostics v' + $script:Ver)
 W '#######################################################################'
 W ('Started: ' + (Get-Date).ToString('yyyy-MM-dd HH:mm:ss') + '  (UTC ' + (Get-Date).ToUniversalTime().ToString('HH:mm:ss') + ')')
 W ('PowerShell ' + $PSVersionTable.PSVersion + ', CLR ' + [Environment]::Version + ', report: ' + $script:ReportPath)
+$script:PsMajor = 0; try { $script:PsMajor = [int]$PSVersionTable.PSVersion.Major } catch { }
+if ($script:PsMajor -lt 2) { W 'WARNING: PowerShell version could not be determined or is older than 2.0. Some tests may be skipped.' }
+elseif ($script:PsMajor -eq 2) { W 'Note: PowerShell 2.0 detected (old Windows). This script is written for it; some tests may be limited.' }
+else { W ('PowerShell version check: OK (' + $PSVersionTable.PSVersion + ')') }
 W ''
 W 'This takes about 3-5 minutes. It only sends small test requests to AtomConnect, Cloudflare and a few'
 W 'public sites (Google, Yandex, Ubuntu mirror) for comparison. It does NOT upload anything.'
