@@ -98,10 +98,10 @@ function BCat {
     }
     return ,($ms.ToArray())
 }
-function U16([int]$v) { return ,([byte[]]@((($v -shr 8) -band 255), ($v -band 255))) }
+function U16([int]$v) { return ,([byte[]]@((([int][math]::Floor($v / 256)) -band 255), ($v -band 255))) }
 function L8($b)  { $b = [byte[]]$b; return ,(BCat ([byte[]]@($b.Length)) $b) }
 function L16($b) { $b = [byte[]]$b; return ,(BCat (U16 $b.Length) $b) }
-function L24($b) { $b = [byte[]]$b; $n = $b.Length; return ,(BCat ([byte[]]@((($n -shr 16) -band 255), (($n -shr 8) -band 255), ($n -band 255))) $b) }
+function L24($b) { $b = [byte[]]$b; $n = $b.Length; return ,(BCat ([byte[]]@((([int][math]::Floor($n / 65536)) -band 255), (([int][math]::Floor($n / 256)) -band 255), ($n -band 255))) $b) }
 function Asc([string]$s) { return ,([System.Text.Encoding]::ASCII.GetBytes($s)) }
 function Rnd([int]$n) { $b = New-Object 'byte[]' $n; $script:rng.NextBytes($b); return ,$b }
 function U16At($b, [int]$p) { return ([int]$b[$p] * 256 + [int]$b[$p + 1]) }
