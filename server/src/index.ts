@@ -163,6 +163,7 @@ export default {
 
 type Attachment = { id: string; room: string; seen?: number; st?: number };
 const STALE_MS = 180_000; // clients ping every 30s (hidden tabs get throttled to ~60s); silent longer than this = dead
+const STATS_FIN_MIN_MS = 1_000; // final per-connection reports: just a flood guard
 const STATS_MIN_MS = 5_000; // clients report every 30s; drop anything faster (flood guard)
 
 export class Room extends DurableObject<Env> {
@@ -240,7 +241,7 @@ export class Room extends DurableObject<Env> {
     let st = att?.st;
     // quality telemetry goes to the Registry, never to the other peer
     if (msg.type === "stats") {
-      if (msg.fin === 1 || now - (st ?? 0) >= STATS_MIN_MS) { // fin: a connection's last report carries its final bytes, never rate-limit it
+      if (now - (st ?? 0) >= (msg.fin === 1 ? STATS_FIN_MIN_MS : STATS_MIN_MS)) { // fin: a connection's last report carries its final bytes, so it gets a shorter limit
         st = now;
         this.notify(this.reg().stats(room, from, msg));
       } else {
