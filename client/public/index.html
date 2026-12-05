@@ -358,7 +358,7 @@ async function join() {
 function connectWs(room, ice, attempt) {
   const sock = new WebSocket(`${SCHEME[1]}://${SERVER}/ws?room=${encodeURIComponent(room)}${myId ? '&prev=' + encodeURIComponent(myId) : ''}&v=${encodeURIComponent(VERSION)}`);
   ws = sock;
-  sock.onopen = () => { if (attempt) { wsReconnects++; log('reconnected to server', 'sys'); } setStatus('connected to server, waiting for peer'); setUi(true); setInterval_ping(); };
+  sock.onopen = () => { if (attempt) { wsReconnects++; log('reconnected to server', 'sys'); } if (pc && pc.connectionState === 'connected') showCallStatus(); else setStatus('connected to server, waiting for peer'); setUi(true); setInterval_ping(); };
   sock.onerror = () => log('WebSocket error (blocked by an extension/network, or server unreachable)', 'sys');
   sock.onclose = (e) => {
     if (ws !== sock) return; // we left on purpose (or a newer socket replaced this one)
@@ -382,9 +382,9 @@ const send = (m) => { if (!ws || ws.readyState !== 1) return false; ws.send(JSON
 
 async function onSignal(m, ice) {
   switch (m.type) {
-    case 'welcome': myId = m.id; if (m.peers.length) { peerId = m.peers[0]; if (pc && pc.connectionState === 'connected') { log('rejoined, call still up', 'sys'); break; } setStatus('peer present, waiting for offer'); newPc(await fetchIce().catch(() => ice), false); } break;
+    case 'welcome': myId = m.id; if (m.peers.length) { peerId = m.peers[0]; if (pc && pc.connectionState === 'connected') { log('rejoined, call still up', 'sys'); showCallStatus(); break; } setStatus('peer present, waiting for offer'); newPc(await fetchIce().catch(() => ice), false); } break;
     case 'peer-joined': peerId = m.id; if (pc && pc.connectionState === 'connected') { log('peer rejoined signaling, call still up', 'sys'); break; } log('peer joined', 'sys'); newPc(await fetchIce().catch(() => ice), true); await makeOffer(); break;
-    case 'peer-left': if (m.id !== peerId) break; if (pc && pc.connectionState === 'connected') { log('peer signaling dropped, call still up', 'sys'); peerId = null; break; } log('peer left', 'sys'); setStatus('peer left, waiting'); closePc(); peerId = null; break;
+    case 'peer-left': if (m.id !== peerId) break; if (pc && pc.connectionState === 'connected') { log('peer signaling dropped, call still up', 'sys'); peerId = null; showCallStatus(); break; } log('peer left', 'sys'); setStatus('peer left, waiting'); closePc(); peerId = null; break;
     case 'hangup': if (limitHit || (callStart && Date.now() - callStart >= (CALL_LIMIT_S - 10) * 1000)) { limitHit = true; log(LIMIT_MSG, 'sys'); leave(true).then(() => setStatus(LIMIT_MSG)); break; } log('peer ended the call', 'sys'); leave(true).then(() => setStatus('peer ended the call')); break; // leave() awaits a final stats report first
     case 'restart-request': log('peer asked for ICE restart', 'sys'); restartIce('peer request'); break;
     case 'offer':
