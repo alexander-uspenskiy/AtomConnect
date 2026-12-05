@@ -189,6 +189,22 @@
     body.incall .controls { bottom:max(18px, env(safe-area-inset-bottom)); }
     body.incall #local[data-pos^=t] { top:max(44px, calc(env(safe-area-inset-top) + 40px)); }
   }
+  /* Desktop, in a call: video fills the window; header and footer float over it on a transparent background */
+  @media (min-width:801px) {
+    body.incall { padding:0; position:relative; }
+    body.incall .stage { position:absolute; inset:0; flex:none; }
+    body.incall header, body.incall #contact { position:absolute; left:0; right:0; z-index:8; border:0; color:#fff; transition:opacity .25s; }
+    body.incall header { top:0; background:linear-gradient(#000a, #0000); padding-bottom:22px; }
+    body.incall #contact { bottom:0; background:linear-gradient(#0000, #000a); padding-top:22px; color:#fffc; }
+    body.incall header h1, body.incall #contact b, body.incall #ver { color:#fff; }
+    body.incall #contact a { color:#fff; }
+    body.incall header .sys, body.incall #ver { color:#fffc; }
+    body.incall header input, body.incall header button.secondary { background:#ffffff26; color:#fff; border-color:#fff3; backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); }
+    body.incall #stats { top:64px; }
+    body.incall .controls { bottom:48px; }
+    body.incall #local[data-pos^=t] { top:64px; } body.incall #local[data-pos^=b] { bottom:130px; }
+    body.incall .chat { top:64px; bottom:130px; }
+  }
   /* Touch targets + no iOS focus-zoom (inputs must be >=16px) */
   @media (pointer:coarse) {
     input, button { min-height:44px; font-size:16px; }
