@@ -240,7 +240,7 @@ export class Room extends DurableObject<Env> {
     let st = att?.st;
     // quality telemetry goes to the Registry, never to the other peer
     if (msg.type === "stats") {
-      if (now - (st ?? 0) >= STATS_MIN_MS) {
+      if (msg.fin === 1 || now - (st ?? 0) >= STATS_MIN_MS) { // fin: a connection's last report carries its final bytes, never rate-limit it
         st = now;
         this.notify(this.reg().stats(room, from, msg));
       } else {

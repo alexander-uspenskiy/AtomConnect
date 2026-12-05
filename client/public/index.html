@@ -266,7 +266,7 @@
 const $ = (id) => document.getElementById(id);
 // Version: bump on each release. Deployed copy also served as /version.json
 // ({"version": "..."}) so open tabs can detect a newer deploy.
-const VERSION = '0.9.21';
+const VERSION = '0.9.22';
 const BUILD = '2026-11-25';
 $('ver').textContent = ' v' + VERSION;
 $('ver').title = `build ${BUILD}`;
@@ -643,8 +643,10 @@ const REPORT_MS = 30000;
 // target defaults to the live connection; closePc passes the one it is about to close.
 // Counters live on the connection (_prev), so a final report for an old pc never mixes with a new one.
 // sn/sk are cumulative report/skip counts: the admin compares them with what the server stored.
-async function reportStats(target = pc) {
-  if (!target || target.connectionState !== 'connected') { reportSkips++; return; }
+// fin=true: last report of a connection (hang-up / replaced pc). It is sent even if the pc is disconnected/failed
+// (bytes since the previous report would be lost otherwise) and the server exempts it from its rate limit.
+async function reportStats(target = pc, fin = false) {
+  if (!target || (fin ? target.connectionState === 'closed' : target.connectionState !== 'connected')) { reportSkips++; return; }
   const s = await target.getStats(); let rtt = 0, kbps = 0, lost = 0, recv = 0, jit = 0, w = 0, h = 0, fps = 0, tx = 0, rx = 0;
   const pair = selectedPair(s);
   if (pair) { rtt = (pair.currentRoundTripTime || 0) * 1000; kbps = (pair.availableOutgoingBitrate || 0) / 1000; }
@@ -658,7 +660,7 @@ async function reportStats(target = pc) {
   });
   const p = target._prev || { lost: 0, recv: 0, tx: 0, rx: 0 };
   const cur = { lost, recv, tx, rx };
-  const sent = send({ type: 'stats', rtt, kbps, lost: Math.max(0, lost - p.lost), recv: Math.max(0, recv - p.recv), tx: Math.max(0, tx - p.tx), rx: Math.max(0, rx - p.rx), jit, w, h, fps, relay: routeOf(s).startsWith('TURN') ? 1 : 0, ice: target.iceConnectionState, ir: iceRestarts, wsr: wsReconnects, sn: reportSeq + 1, sk: reportSkips });
+  const sent = send({ type: 'stats', rtt, kbps, lost: Math.max(0, lost - p.lost), recv: Math.max(0, recv - p.recv), tx: Math.max(0, tx - p.tx), rx: Math.max(0, rx - p.rx), jit, w, h, fps, relay: routeOf(s).startsWith('TURN') ? 1 : 0, ice: target.iceConnectionState, ir: iceRestarts, wsr: wsReconnects, sn: reportSeq + 1, sk: reportSkips, ...(fin && { fin: 1 }) });
   if (sent) { reportSeq++; target._prev = cur; } // an unsent report keeps its bytes for the next one
   else reportSkips++;
 }
@@ -774,13 +776,13 @@ function closePc(report = true) {
   const old = pc; pc = null; dc = null;
   if (old) {
     old.onconnectionstatechange = old.onicecandidate = old.ontrack = old.ondatachannel = null;
-    if (report) reportStats(old).catch(() => {}).finally(() => old.close()); else old.close();
+    if (report) reportStats(old, true).catch(() => {}).finally(() => old.close()); else old.close();
   }
  $('remote').srcObject = null; $('stats').textContent = ''; qPrev = null; setQ('qRemote', 0); setQ('qSelf', 0);
 }
 async function leave(fromClose) {
   // last partial interval first (needs the socket still open); bounded so hang-up never feels stuck
-  if (pc && ws && ws.readyState === 1) await Promise.race([reportStats().catch(() => {}), new Promise((r) => setTimeout(r, 700))]);
+  if (pc && ws && ws.readyState === 1) await Promise.race([reportStats(pc, true).catch(() => {}), new Promise((r) => setTimeout(r, 700))]);
   if (!fromClose) send({ type: 'hangup' }); // the hang-up button ends the call for the counterpart too
   const w = ws; ws = null; if (w && !fromClose) w.close(); else if (w) try { w.close(); } catch (_e) {}
   await stopShare(true); abortTransfers('call ended'); blobUrls.splice(0).forEach((u) => URL.revokeObjectURL(u));
