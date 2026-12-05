@@ -25,6 +25,7 @@ export type Sample = {
   jit: number; // audio jitter, ms
   w: number; h: number; fps: number; // received video
   relay: 0 | 1; // media goes through TURN
+  rt: number; // route: 1 direct (host), 2 STUN (srflx), 3 TURN, 0 unknown/old client
   ice: string; // iceConnectionState
   ir: number; // cumulative ICE restarts on this client
   tx: number; rx: number; // media bytes sent / received in the interval
@@ -32,7 +33,7 @@ export type Sample = {
   sn: number; sk: number; // client's cumulative reports sent / skipped (diagnostics: compare with samples stored)
 };
 
-type Agg = { samples: number; rtt_n: number; rtt_sum: number; rtt_max: number; lost: number; recv: number; relay_samples: number; tx_bytes: number; rx_bytes: number };
+type Agg = { samples: number; rtt_n: number; rtt_sum: number; rtt_max: number; lost: number; recv: number; relay_samples: number; host_samples: number; stun_samples: number; tx_bytes: number; rx_bytes: number };
 type Row = Agg & {
   diag: string | null;
   id: string; room: string; started_at: number; ended_at: number | null; end_reason: string | null;
@@ -70,17 +71,17 @@ function cleanSample(r: Record<string, unknown>, t: number): Sample {
   return {
     t, rtt: num(r.rtt, 60_000, 1), kbps: num(r.kbps, 1e7), lost: num(r.lost, 1e7), recv: num(r.recv, 1e9),
     jit: num(r.jit, 60_000, 1), w: num(r.w, 8192), h: num(r.h, 8192), fps: num(r.fps, 240),
-    relay: r.relay ? 1 : 0, ice: typeof r.ice === "string" ? r.ice.slice(0, 16) : "", ir: num(r.ir, 1e4), wsr: num(r.wsr, 1e4),
+    relay: r.relay || r.rt === 3 ? 1 : 0, rt: r.rt === 1 || r.rt === 2 || r.rt === 3 ? r.rt : 0, ice: typeof r.ice === "string" ? r.ice.slice(0, 16) : "", ir: num(r.ir, 1e4), wsr: num(r.wsr, 1e4),
     tx: num(r.tx, 1e11), rx: num(r.rx, 1e11), sn: num(r.sn, 1e7), sk: num(r.sk, 1e7),
   };
 }
 
-const emptyAgg = (): Agg => ({ samples: 0, rtt_n: 0, rtt_sum: 0, rtt_max: 0, lost: 0, recv: 0, relay_samples: 0, tx_bytes: 0, rx_bytes: 0 });
+const emptyAgg = (): Agg => ({ samples: 0, rtt_n: 0, rtt_sum: 0, rtt_max: 0, lost: 0, recv: 0, relay_samples: 0, host_samples: 0, stun_samples: 0, tx_bytes: 0, rx_bytes: 0 });
 function addSamples(a: Agg, ss: Sample[]) {
   for (const x of ss) {
     a.samples++;
     if (x.rtt > 0) { a.rtt_n++; a.rtt_sum += x.rtt; a.rtt_max = Math.max(a.rtt_max, x.rtt); }
-    a.lost += x.lost; a.recv += x.recv; a.relay_samples += x.relay; a.tx_bytes += x.tx ?? 0; a.rx_bytes += x.rx ?? 0;
+    a.lost += x.lost; a.recv += x.recv; a.relay_samples += x.relay; if (x.rt === 1) a.host_samples++; else if (x.rt === 2) a.stun_samples++; a.tx_bytes += x.tx ?? 0; a.rx_bytes += x.rx ?? 0;
   }
 }
 
@@ -109,6 +110,8 @@ function view(s: Row, now: number) {
     drops: s.drops + s.media_drops, ws_drops: s.drops, media_drops: s.media_drops,
     reconnects, ws_reconnects: s.reconnects, ice_restarts: s.ice_restarts,
     samples: s.samples, avg_rtt: r1(avgRtt), max_rtt: r1(s.rtt_max), loss_pct: r1(lossPct * 10) / 10,
+    host_pct: s.samples ? Math.round((100 * s.host_samples) / s.samples) : 0,
+    stun_pct: s.samples ? Math.round((100 * s.stun_samples) / s.samples) : 0,
     relay_pct: s.samples ? Math.round((100 * s.relay_samples) / s.samples) : 0,
     grade: !s.samples && s.peak_peers < 2 ? "solo" : grade(avgRtt, lossPct, reconnects, s.samples), // solo: nobody joined, so there was no media to measure
     // media data moved during the call: bytes sent by all peers (each byte sent is received by the other side)
@@ -133,6 +136,9 @@ export class Registry extends DurableObject<Env> {
       for (const q of SCHEMA) this.sql.exec(q);
       // columns added after the first deploy (CREATE TABLE IF NOT EXISTS won't add them to an existing table)
       for (const c of ["tx_bytes", "rx_bytes"]) {
+        try { this.sql.exec(`ALTER TABLE sessions ADD COLUMN ${c} INTEGER NOT NULL DEFAULT 0`); } catch { /* already present */ }
+      }
+      for (const c of ["host_samples", "stun_samples"]) {
         try { this.sql.exec(`ALTER TABLE sessions ADD COLUMN ${c} INTEGER NOT NULL DEFAULT 0`); } catch { /* already present */ }
       }
       try { this.sql.exec("ALTER TABLE sessions ADD COLUMN diag TEXT"); } catch { /* already present */ }
@@ -364,8 +370,8 @@ export class Registry extends DurableObject<Env> {
     const a = emptyAgg();
     addSamples(a, b);
     this.sql.exec(
-      "UPDATE sessions SET samples=samples+?, rtt_n=rtt_n+?, rtt_sum=rtt_sum+?, rtt_max=MAX(rtt_max,?), lost=lost+?, recv=recv+?, relay_samples=relay_samples+?, tx_bytes=tx_bytes+?, rx_bytes=rx_bytes+? WHERE id=?",
-      a.samples, a.rtt_n, a.rtt_sum, a.rtt_max, a.lost, a.recv, a.relay_samples, a.tx_bytes, a.rx_bytes, sid,
+      "UPDATE sessions SET samples=samples+?, rtt_n=rtt_n+?, rtt_sum=rtt_sum+?, rtt_max=MAX(rtt_max,?), lost=lost+?, recv=recv+?, relay_samples=relay_samples+?, host_samples=host_samples+?, stun_samples=stun_samples+?, tx_bytes=tx_bytes+?, rx_bytes=rx_bytes+? WHERE id=?",
+      a.samples, a.rtt_n, a.rtt_sum, a.rtt_max, a.lost, a.recv, a.relay_samples, a.host_samples, a.stun_samples, a.tx_bytes, a.rx_bytes, sid,
     );
     this.saveDiag(sid);
   }
@@ -494,6 +500,8 @@ export class Registry extends DurableObject<Env> {
         avg_rtt: rtts.length ? r1(rtts.reduce((a, x) => a + x, 0) / rtts.length) : 0,
         p95_rtt: r1(pct(rtts, 95)), max_rtt: r1(Math.max(0, ...rtts)),
         loss_pct: lost + recv ? r1((1000 * lost) / (lost + recv)) / 10 : 0,
+        host_pct: tl.length ? Math.round((100 * tl.filter((x) => x.rt === 1).length) / tl.length) : 0,
+        stun_pct: tl.length ? Math.round((100 * tl.filter((x) => x.rt === 2).length) / tl.length) : 0,
         relay_pct: tl.length ? Math.round((100 * tl.reduce((a, x) => a + x.relay, 0)) / tl.length) : 0,
         avg_kbps: tl.length ? Math.round(tl.reduce((a, x) => a + x.kbps, 0) / tl.length) : 0,
         resolution: lastRes ? `${lastRes.w}x${lastRes.h}` : "",

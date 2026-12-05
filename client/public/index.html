@@ -266,7 +266,7 @@
 const $ = (id) => document.getElementById(id);
 // Version: bump on each release. Deployed copy also served as /version.json
 // ({"version": "..."}) so open tabs can detect a newer deploy.
-const VERSION = '0.9.22';
+const VERSION = '0.9.23';
 const BUILD = '2026-11-25';
 $('ver').textContent = ' v' + VERSION;
 $('ver').title = `build ${BUILD}`;
@@ -637,6 +637,13 @@ function routeOf(stats) {
   if (types.includes('host')) return 'direct (LAN)';
   return '';
 }
+// 1 direct (host/LAN), 2 STUN (srflx/prflx), 3 TURN relay, 0 unknown: for the admin's Route column
+function routeCode(stats) {
+  const pair = selectedPair(stats); if (!pair) return 0;
+  const l = stats.get(pair.localCandidateId), r = stats.get(pair.remoteCandidateId);
+  const t = [l && l.candidateType, r && r.candidateType];
+  return t.includes('relay') ? 3 : t.includes('srflx') || t.includes('prflx') ? 2 : t.includes('host') ? 1 : 0;
+}
 // Quality telemetry for the admin dashboard: one sample every 30s over the signaling socket.
 // Loss/recv are per-interval deltas; the server stores samples, they never go to the other peer.
 const REPORT_MS = 30000;
@@ -660,7 +667,7 @@ async function reportStats(target = pc, fin = false) {
   });
   const p = target._prev || { lost: 0, recv: 0, tx: 0, rx: 0 };
   const cur = { lost, recv, tx, rx };
-  const sent = send({ type: 'stats', rtt, kbps, lost: Math.max(0, lost - p.lost), recv: Math.max(0, recv - p.recv), tx: Math.max(0, tx - p.tx), rx: Math.max(0, rx - p.rx), jit, w, h, fps, relay: routeOf(s).startsWith('TURN') ? 1 : 0, ice: target.iceConnectionState, ir: iceRestarts, wsr: wsReconnects, sn: reportSeq + 1, sk: reportSkips, ...(fin && { fin: 1 }) });
+  const sent = send({ type: 'stats', rtt, kbps, lost: Math.max(0, lost - p.lost), recv: Math.max(0, recv - p.recv), tx: Math.max(0, tx - p.tx), rx: Math.max(0, rx - p.rx), jit, w, h, fps, relay: routeOf(s).startsWith('TURN') ? 1 : 0, ice: target.iceConnectionState, ir: iceRestarts, wsr: wsReconnects, rt: routeCode(s), sn: reportSeq + 1, sk: reportSkips, ...(fin && { fin: 1 }) });
   if (sent) { reportSeq++; target._prev = cur; } // an unsent report keeps its bytes for the next one
   else reportSkips++;
 }
