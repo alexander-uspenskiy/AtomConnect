@@ -18,14 +18,19 @@ Account design (D1, see `server/migrations/0001_accounts.sql`, `server/src/auth.
 - Recovery code (shown once at signup) resets a forgotten password; it is rotated on use. Rate limits on signup, login, recovery and lookups; optional Turnstile on signup.
 - Public lookup by username or ID is available to signed-in users only (`GET /users/lookup`).
 
-## 2. Where to keep the contact book
+## 2. Contact book (implemented, D1)
 
-Contact = `{ userId, alias, addedAt }`, plus optional notes.
+Table `contacts(owner_id, contact_id, alias, created_at, updated_at)`, primary key `(owner_id, contact_id)`, foreign keys to `users` with `ON DELETE CASCADE`, index on `contact_id` for reverse lookups. API: `GET /contacts`, `POST /contacts {q, alias}` (q = username or ID, must exist), `PUT /contacts/:id {alias}`, `DELETE /contacts/:id`. All need a session.
 
-- **Local-first (phase 1):** IndexedDB in the client. Same code in browser and in the Android WebView. Nothing on the server.
-- **Sync (phase 2, recommended):** the client encrypts the whole list with a key derived from the backup phrase and stores the encrypted blob in a per-user Durable Object (`PUT/GET /contacts`, signed). The server can't read who you know. Web and Android share one book.
-- Avoid a plaintext server-side contact table: the social graph is the most sensitive data you'd hold.
-- Importing the phone's own contacts needs a native permission and phone-number matching; defer it.
+Why this is the best fit for the free tier:
+- **One source of truth on the server**, so web and Android show the same list, and "add only if the user exists" is a single indexed lookup. An encrypted blob (the earlier idea) can't validate that a contact exists and costs more client code.
+- **Tiny rows (~100 bytes):** 500 contacts x 10,000 users is about 500 MB of D1's 5 GB free storage. The per-user cap is 500.
+- **Few queries:** one indexed `SELECT ... JOIN` per list, and one row per add, edit or delete. D1 Free allows about 5M row reads and 100k row writes a day, which covers thousands of daily users. The client caches the list in localStorage, so the dialog opens instantly and refreshes in the background.
+- **Cheap writes:** rate-limited to 60 per minute per user. Deleting an account cascades to its contacts and devices.
+- **Contact = account ID, not username**, so the contact survives anything that changes display data. Usernames are immutable in v1.
+- **Privacy tradeoff:** the server can see who knows whom. Encrypting the list would hide that but lose the existence check, so I'd only add it if that matters.
+
+Later: a "who may call me" setting (anyone / contacts only) uses the `contact_id` index. Presence is not stored in D1; keep it in memory in a Durable Object so writes don't burn the free write budget.
 
 ## 3. Call flow
 

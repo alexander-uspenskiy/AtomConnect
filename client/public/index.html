@@ -225,6 +225,19 @@
     .rbtn { min-height:0; } .chat .ch button { min-height:0; }
   }
   @media (max-height:480px) { .chat { top:8px; bottom:76px; height:auto; } #local[data-pos^=b] { bottom:80px; } }
+  /* Contacts dialog */
+  #ctDlg { border:1px solid var(--line); border-radius:14px; background:var(--surface); color:var(--fg); padding:18px; width:min(440px,94vw); max-height:86vh; }
+  #ctDlg::backdrop { background:#0007; }
+  #ctDlg h2 { margin:0 0 10px; font-size:17px; }
+  #ctDlg .ctadd { display:flex; gap:6px; flex-wrap:wrap; } #ctDlg .ctadd input { flex:1 1 120px; min-width:0; box-sizing:border-box; font-size:14px; }
+  #ctDlg .ctlist { margin:10px 0; max-height:46vh; overflow:auto; }
+  #ctDlg .ct { display:flex; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid var(--line); font-size:14px; }
+  #ctDlg .ct .nm { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } #ctDlg .ct small { display:block; color:var(--mute); font-size:12px; overflow:hidden; text-overflow:ellipsis; }
+  #ctDlg .ct input { flex:1; min-width:0; font-size:14px; box-sizing:border-box; }
+  #ctDlg .ct button { padding:4px 10px; font-size:13px; }
+  #ctDlg .small { font-size:12px; color:var(--mute); margin:6px 0; } #ctDlg .err { color:var(--danger); min-height:1em; font-size:13px; }
+  #ctDlg .btns { display:flex; gap:8px; margin-top:8px; }
+  #acTip { margin-top:10px; font-size:13px; }
   /* Identity dialog */
   #idDlg { border:1px solid var(--line); border-radius:14px; background:var(--surface); color:var(--fg); padding:18px; width:min(420px,92vw); }
   #idDlg::backdrop { background:#0007; }
@@ -247,6 +260,19 @@
 </style>
 </head>
 <body>
+<dialog id="ctDlg" aria-label="Contacts">
+  <h2>Contacts</h2>
+  <form id="ctAdd" class="ctadd">
+    <input id="ctQ" placeholder="username or ID" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Username or ID">
+    <input id="ctAlias" placeholder="name (optional)" maxlength="40" autocomplete="off" aria-label="Display name">
+    <button id="ctAddBtn" type="submit">Add</button>
+  </form>
+  <div id="ctList" class="ctlist"></div>
+  <div class="small" id="ctEmpty" style="display:none">No contacts yet. Ask a friend for their username or ID, or share yours from the account dialog.</div>
+  <div class="err" id="ctErr" role="alert"></div>
+  <div class="btns"><button id="ctClose" class="secondary">Close</button></div>
+</dialog>
+
 <dialog id="idDlg" aria-label="My account">
   <h2>My account</h2>
 
@@ -302,6 +328,7 @@
   <button id="join">Join</button>
   <button id="linkBtn" class="secondary" title="Create invite link (uses room id, or generates one) and copy it" aria-label="Copy invite link"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 007.07 0l3-3a5 5 0 00-7.07-7.07l-1.5 1.5"/><path d="M14 11a5 5 0 00-7.07 0l-3 3a5 5 0 007.07 7.07l1.5-1.5"/></svg><span class="tl">Link</span></button>
 <div id="linkToast" role="status"></div>
+  <button id="ctBtn" class="secondary" title="Contacts" aria-label="Contacts"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="10" r="2.5"/><path d="M7.5 17a4.5 4.5 0 019 0M2 8h2M2 12h2M2 16h2"/></svg><span class="tl">Contacts</span></button>
   <button id="idBtn" class="secondary" title="My ID: your identity, reusable on other devices" aria-label="My ID"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0116 0"/></svg><span class="tl">ID</span></button>
   <button id="theme" class="secondary" title="Theme: system / dark / light" aria-label="Theme"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v18" /><path d="M12 3a9 9 0 010 18z" fill="currentColor"/></svg><span class="tl">Theme: System</span></button>
   <button id="settingsBtn" class="secondary desktop-only" title="Camera, microphone and speaker">Settings</button>
@@ -329,7 +356,7 @@
 
 <div class="stage" id="stage">
   <video id="remote" autoplay playsinline></video>
-  <div id="empty">Enter a room id and press Join.<br>Share the same room id with the other person.</div>
+  <div id="empty">Enter a room id and press Join.<br>Share the same room id with the other person.<div id="acTip">Rooms need no account. An account gives you one ID on all your devices and a contact book.<br><button id="acTipBtn" class="secondary" style="margin-top:6px">Sign in or create an account</button></div></div>
   <video id="local" data-pos="br" autoplay playsinline muted></video>
   <div id="stats"></div>
   <div class="q" id="qRemote" role="img" aria-label="Remote connection quality"><i></i><i></i><i></i><i></i></div>
@@ -377,7 +404,7 @@
 const $ = (id) => document.getElementById(id);
 // Version: bump on each release. Deployed copy also served as /version.json
 // ({"version": "..."}) so open tabs can detect a newer deploy.
-const VERSION = '0.9.25';
+const VERSION = '0.9.26';
 const BUILD = '2026-12-15';
 $('ver').textContent = ' v' + VERSION;
 $('ver').title = `build ${BUILD}`;
@@ -1198,6 +1225,7 @@ function renderAcct() {
   $('acSaved').style.display = pendingCode ? '' : 'none';
   $('acIn').style.display = a && !pendingCode ? '' : 'none';
   $('idBtn').classList.toggle('has-id', !!a); $('idBtn').title = a ? 'Account: ' + a.username : 'Account: sign in or create one';
+  syncContactsUi();
   if (pendingCode) $('acSavedCode').textContent = fmtCode(pendingCode);
   if (a && !pendingCode) { $('acName').textContent = a.username; $('idShow').textContent = fmtId(a.userId); loadDevices(); }
 }
@@ -1250,7 +1278,56 @@ $('rcGo').onclick = async (e) => {
   catch (err) { setErr(err.message); }
   e.target.disabled = false;
 };
-setMode('in'); renderAcct();
+// ---- Contacts: server-side per account (D1), cached locally so the list opens instantly ----
+const CT_KEY = 'contacts';
+const ctCache = () => { try { return JSON.parse(store.get(CT_KEY) || '[]'); } catch (_e) { return []; } };
+let contacts = ctCache();
+const ctErr = (t) => { $('ctErr').textContent = t || ''; };
+const ctName = (c) => c.alias || c.username;
+function renderContacts() {
+  const box = $('ctList'); box.textContent = '';
+  $('ctEmpty').style.display = contacts.length ? 'none' : '';
+  for (const c of contacts) {
+    const row = document.createElement('div'); row.className = 'ct';
+    const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = ctName(c);
+    const sub = document.createElement('small'); sub.textContent = (c.alias ? c.username + ' \u00b7 ' : '') + fmtId(c.id); nm.append(sub);
+    const edit = document.createElement('button'); edit.className = 'secondary'; edit.textContent = 'Edit';
+    const del = document.createElement('button'); del.className = 'danger'; del.textContent = 'Delete';
+    edit.onclick = () => {
+      const inp = document.createElement('input'); inp.value = c.alias || ''; inp.placeholder = c.username; inp.maxLength = 40; inp.setAttribute('aria-label', 'Display name');
+      const ok = document.createElement('button'); ok.textContent = 'Save'; const no = document.createElement('button'); no.className = 'secondary'; no.textContent = 'Cancel';
+      const done = () => renderContacts();
+      const save = async () => { ok.disabled = true; ctErr(''); try { await authed('/contacts/' + c.id, { method: 'PUT', body: { alias: inp.value } }); c.alias = inp.value.trim() || null; store.set(CT_KEY, JSON.stringify(contacts)); done(); } catch (e) { ctErr(e.message); ok.disabled = false; } };
+      ok.onclick = save; no.onclick = done; inp.onkeydown = (e) => { if (e.key === 'Enter') save(); else if (e.key === 'Escape') { e.stopPropagation(); done(); } };
+      row.replaceChildren(inp, ok, no); inp.focus();
+    };
+    del.onclick = async () => {
+      if (!confirm('Delete ' + ctName(c) + ' from your contacts?')) return; del.disabled = true; ctErr('');
+      try { await authed('/contacts/' + c.id, { method: 'DELETE' }); contacts = contacts.filter((x) => x.id !== c.id); store.set(CT_KEY, JSON.stringify(contacts)); renderContacts(); } catch (e) { ctErr(e.message); del.disabled = false; }
+    };
+    row.append(nm, edit, del); box.append(row);
+  }
+}
+async function loadContacts() {
+  try { contacts = (await authed('/contacts', { method: 'GET' })).contacts; store.set(CT_KEY, JSON.stringify(contacts)); renderContacts(); } catch (e) { if (e.status !== 401) ctErr('Could not refresh: ' + e.message); }
+}
+$('ctBtn').onclick = () => {
+  if (!acct()) { $('idBtn').click(); setErr('Sign in or create an account to use contacts'); return; }
+  ctErr(''); renderContacts(); $('ctDlg').showModal(); loadContacts();
+};
+$('ctClose').onclick = () => $('ctDlg').close();
+$('ctAdd').onsubmit = async (e) => {
+  e.preventDefault(); const q = $('ctQ').value.trim(); ctErr('');
+  if (!q) return;
+  $('ctAddBtn').disabled = true;
+  try { const c = await authed('/contacts', { body: { q, alias: $('ctAlias').value } }); $('ctQ').value = $('ctAlias').value = ''; contacts.push(c); contacts.sort((a, b) => ctName(a).toLowerCase().localeCompare(ctName(b).toLowerCase())); store.set(CT_KEY, JSON.stringify(contacts)); renderContacts(); }
+  catch (err) { ctErr(err.message); }
+  $('ctAddBtn').disabled = false;
+};
+$('acTipBtn').onclick = () => $('idBtn').click();
+// contacts belong to the signed-in account: clear the cache and the empty-state tip on sign out / in
+const syncContactsUi = () => { $('acTip').style.display = acct() ? 'none' : ''; if (!acct()) { contacts = []; store.set(CT_KEY, '[]'); } };
+setMode('in'); renderAcct(); // first render, after both the account and contacts code is defined
 </script>
 </body>
 </html>

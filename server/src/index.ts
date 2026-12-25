@@ -56,7 +56,7 @@ async function iceConfig(env: Env): Promise<{ body: unknown; turn: boolean }> {
 const CORS = {
   "access-control-allow-origin": "*",
   "access-control-allow-headers": "content-type, authorization",
-  "access-control-allow-methods": "GET, POST, DELETE, OPTIONS",
+  "access-control-allow-methods": "GET, POST, PUT, DELETE, OPTIONS",
 };
 
 // ---- admin API ----------------------------------------------------------------------------------
@@ -140,7 +140,7 @@ export default {
 
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
 
-    if (/^\/(auth|me|users)(\/|$)/.test(url.pathname)) {
+    if (/^\/(auth|me|users|contacts)(\/|$)/.test(url.pathname)) {
       try { return await authApi(req, env, url); }
       catch (e) { console.error("auth error", e); return Response.json({ error: "server error" }, { status: 500, headers: CORS }); }
     }

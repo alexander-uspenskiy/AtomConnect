@@ -8,7 +8,7 @@ import type { Env } from "./index";
 const CORS = {
   "access-control-allow-origin": "*",
   "access-control-allow-headers": "content-type, authorization",
-  "access-control-allow-methods": "GET, POST, DELETE, OPTIONS",
+  "access-control-allow-methods": "GET, POST, PUT, DELETE, OPTIONS",
 };
 const json = (b: unknown, status = 200) => Response.json(b, { status, headers: { ...CORS, "cache-control": "no-store" } });
 const err = (msg: string, status = 400) => json({ error: msg }, status);
@@ -29,6 +29,7 @@ const RESERVED = new Set(["admin", "administrator", "root", "support", "atomconn
 const AUTHKEY_RE = /^[0-9a-f]{64}$/;
 const DEVICE_RE = /^[\w-]{8,64}$/;
 const SESSION_S = 30 * 86400;
+const MAX_CONTACTS = 500;
 const SLIDE_S = 15 * 86400; // extend a session that has less than this left
 
 const now = () => Math.floor(Date.now() / 1000);
@@ -102,6 +103,17 @@ async function checkPassword(env: Env, userId: string, authKey: unknown): Promis
   if (!(await allow(env, "pw:" + userId, 10, 600))) return false;
   const u = await env.DB.prepare("SELECT auth_hash, salt FROM users WHERE id = ?1").bind(userId).first<{ auth_hash: string; salt: string }>();
   return !!u && timingEq(await sha256(authKey + u.salt), u.auth_hash);
+}
+
+/** Finds a user by 10-char ID (dashes/case ignored) or by username. */
+async function findUser(env: Env, q: string): Promise<{ id: string; username: string } | null> {
+  q = q.trim();
+  const idq = q.replace(/-/g, "").toUpperCase();
+  if (/^[0-9A-HJKMNP-TV-Z]{10}$/.test(idq)) {
+    const r = await env.DB.prepare("SELECT id, username FROM users WHERE id = ?1").bind(idq).first<{ id: string; username: string }>();
+    if (r) return r;
+  }
+  return USERNAME_RE.test(q) ? await env.DB.prepare("SELECT id, username FROM users WHERE username = ?1").bind(q).first<{ id: string; username: string }>() : null;
 }
 
 export async function authApi(req: Request, env: Env, url: URL): Promise<Response> {
@@ -232,10 +244,46 @@ export async function authApi(req: Request, env: Env, url: URL): Promise<Respons
   if (p === "/users/lookup" && m === "GET") {
     if (!(await allow(env, "look:" + me.userId, 60, 60))) return err("too many requests", 429);
     const q = (url.searchParams.get("q") || "").trim();
-    const r = /^[0-9A-HJKMNP-TV-Z]{10}$/i.test(q)
-      ? await env.DB.prepare("SELECT id, username FROM users WHERE id = ?1").bind(q.toUpperCase()).first()
-      : USERNAME_RE.test(q) ? await env.DB.prepare("SELECT id, username FROM users WHERE username = ?1").bind(q).first() : null;
+    const r = await findUser(env, q);
     return r ? json(r) : err("not found", 404);
+  }
+
+  // ---- contact book (signed-in users only; a contact must be an existing account)
+  if (p === "/contacts" || p.startsWith("/contacts/")) {
+    const cm = p.match(/^\/contacts\/([0-9A-HJKMNP-TV-Z]{10})$/i);
+    const cleanAlias = (v: unknown) => String(v ?? "").replace(/[\u0000-\u001f]/g, "").trim().slice(0, 40) || null;
+    if (p === "/contacts" && m === "GET") {
+      const { results } = await env.DB.prepare(
+        `SELECT c.contact_id AS id, u.username, c.alias, c.created_at FROM contacts c JOIN users u ON u.id = c.contact_id
+         WHERE c.owner_id = ?1 ORDER BY lower(COALESCE(c.alias, u.username))`,
+      ).bind(me.userId).all();
+      return json({ contacts: results });
+    }
+    if (m !== "GET" && !(await allow(env, "ctw:" + me.userId, 60, 60))) return err("too many requests", 429);
+    if (p === "/contacts" && m === "POST") {
+      const b = await body(), q = String(b.q || "").trim();
+      const target = await findUser(env, q);
+      if (!target) return err("no user with that username or ID", 404);
+      if (target.id === me.userId) return err("that is you");
+      const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM contacts WHERE owner_id = ?1").bind(me.userId).first<{ n: number }>();
+      if ((n?.n ?? 0) >= MAX_CONTACTS) return err(`contact limit reached (${MAX_CONTACTS})`, 409);
+      const t = now(), alias = cleanAlias(b.alias);
+      const r = await env.DB.prepare("INSERT OR IGNORE INTO contacts(owner_id, contact_id, alias, created_at, updated_at) VALUES(?1, ?2, ?3, ?4, ?4)")
+        .bind(me.userId, target.id, alias, t).run();
+      if (!r.meta.changes) return err("already in your contacts", 409);
+      return json({ id: target.id, username: target.username, alias, created_at: t });
+    }
+    if (cm && m === "PUT") {
+      const b = await body(), id = cm[1].toUpperCase();
+      const r = await env.DB.prepare("UPDATE contacts SET alias = ?3, updated_at = ?4 WHERE owner_id = ?1 AND contact_id = ?2")
+        .bind(me.userId, id, cleanAlias(b.alias), now()).run();
+      return r.meta.changes ? json({ ok: true }) : err("not in your contacts", 404);
+    }
+    if (cm && m === "DELETE") {
+      const r = await env.DB.prepare("DELETE FROM contacts WHERE owner_id = ?1 AND contact_id = ?2").bind(me.userId, cm[1].toUpperCase()).run();
+      return r.meta.changes ? json({ ok: true }) : err("not in your contacts", 404);
+    }
+    return err("not found", 404);
   }
 
   return err("not found", 404);
