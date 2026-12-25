@@ -1,0 +1,172 @@
+package app.atomconnect.client
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.ContentValues
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Environment
+import android.provider.MediaStore
+import android.util.Base64
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.webkit.*
+import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+
+class MainActivity : AppCompatActivity() {
+    private lateinit var web: WebView
+    private lateinit var errorPanel: View
+    private lateinit var errorText: TextView
+    private lateinit var prefs: Prefs
+    private var pendingWebPermission: PermissionRequest? = null
+    private var fileCallback: ValueCallback<Array<Uri>>? = null
+
+    private val permLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        val req = pendingWebPermission ?: return@registerForActivityResult
+        pendingWebPermission = null
+        val granted = mutableListOf<String>()
+        for (r in req.resources) when (r) {
+            PermissionRequest.RESOURCE_VIDEO_CAPTURE -> if (has(Manifest.permission.CAMERA)) granted += r
+            PermissionRequest.RESOURCE_AUDIO_CAPTURE -> if (has(Manifest.permission.RECORD_AUDIO)) granted += r
+        }
+        if (granted.isEmpty()) req.deny() else req.grant(granted.toTypedArray())
+    }
+
+    private val fileLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        val cb = fileCallback ?: return@registerForActivityResult
+        fileCallback = null
+        cb.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(res.resultCode, res.data))
+    }
+
+    private fun has(p: String) = checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
+
+    @SuppressLint("SetJavaScriptEnabled")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        prefs = Prefs(this)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+
+        web = WebView(this)
+        errorText = TextView(this).apply { setTextColor(0xFFFFFFFF.toInt()); textSize = 16f; setPadding(48, 48, 48, 24) }
+        errorPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(0xFF0d9488.toInt()); visibility = View.GONE
+            addView(errorText)
+            addView(Button(context).apply { text = "Retry"; setOnClickListener { load() } })
+            addView(Button(context).apply { text = "Server settings"; setOnClickListener { startActivity(Intent(context, SettingsActivity::class.java)) } })
+        }
+        val root = FrameLayout(this).apply {
+            setBackgroundColor(0xFF0d9488.toInt())
+            addView(web, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            addView(errorPanel, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        }
+        setContentView(root)
+        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+            val b = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime())
+            v.setPadding(b.left, b.top, b.right, b.bottom); insets
+        }
+
+        web.settings.apply {
+            javaScriptEnabled = true; domStorageEnabled = true
+            mediaPlaybackRequiresUserGesture = false
+            allowFileAccess = false; allowContentAccess = false
+            userAgentString = "$userAgentString AtomConnectAndroid/${BuildConfig.VERSION_NAME}"
+        }
+        web.addJavascriptInterface(Bridge(), "AtomAndroid")
+        web.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
+                // Stay inside the app for the configured host; send everything else (mailto, GitHub) to the system
+                if (r.url.host == Uri.parse(prefs.clientUrl).host) return false
+                runCatching { startActivity(Intent(Intent.ACTION_VIEW, r.url)) }
+                return true
+            }
+            override fun onReceivedError(v: WebView, r: WebResourceRequest, e: WebResourceError) {
+                if (r.isForMainFrame) showError("Cannot reach ${prefs.clientUrl}\n${e.description}")
+            }
+            override fun onReceivedHttpError(v: WebView, r: WebResourceRequest, e: WebResourceResponse) {
+                if (r.isForMainFrame) showError("Server answered HTTP ${e.statusCode} for ${prefs.clientUrl}")
+            }
+            override fun onPageFinished(v: WebView, url: String) { v.evaluateJavascript(DOWNLOAD_HOOK, null) }
+        }
+        web.webChromeClient = object : WebChromeClient() {
+            override fun onPermissionRequest(req: PermissionRequest) {
+                runOnUiThread {
+                    if (req.origin.host != Uri.parse(prefs.clientUrl).host) return@runOnUiThread req.deny()
+                    val need = mutableListOf<String>()
+                    if (PermissionRequest.RESOURCE_VIDEO_CAPTURE in req.resources && !has(Manifest.permission.CAMERA)) need += Manifest.permission.CAMERA
+                    if (PermissionRequest.RESOURCE_AUDIO_CAPTURE in req.resources && !has(Manifest.permission.RECORD_AUDIO)) need += Manifest.permission.RECORD_AUDIO
+                    if (need.isEmpty()) return@runOnUiThread req.grant(req.resources.filter {
+                        it == PermissionRequest.RESOURCE_VIDEO_CAPTURE || it == PermissionRequest.RESOURCE_AUDIO_CAPTURE }.toTypedArray())
+                    pendingWebPermission = req
+                    permLauncher.launch(need.toTypedArray())
+                }
+            }
+            override fun onShowFileChooser(w: WebView, cb: ValueCallback<Array<Uri>>, p: FileChooserParams): Boolean {
+                fileCallback?.onReceiveValue(null); fileCallback = cb
+                return runCatching { fileLauncher.launch(p.createIntent()); true }.getOrElse { fileCallback = null; false }
+            }
+        }
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            // Back never navigates the single-page client away mid-call; it sends the app to the background
+            override fun handleOnBackPressed() { moveTaskToBack(true) }
+        })
+        load(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); load(intent) }
+
+    private fun load(i: Intent? = null) {
+        errorPanel.visibility = View.GONE
+        // atomconnect://join/<room> -> that room on the configured server
+        val room = i?.data?.takeIf { it.scheme == "atomconnect" }?.lastPathSegment?.takeIf { Regex("[\\w-]{1,64}").matches(it) }
+        web.loadUrl(prefs.targetUrl(room))
+    }
+
+    private fun showError(t: String) { errorText.text = t; errorPanel.visibility = View.VISIBLE }
+
+    /** Saves a file received over the data channel (blob: downloads do not work in WebView by themselves). */
+    inner class Bridge {
+        @JavascriptInterface
+        fun save(name: String, mime: String, b64: String) {
+            runCatching {
+                val safe = name.replace(Regex("[\\\\/:*?\"<>|\\u0000-\\u001f]"), "_").take(120).ifEmpty { "file" }
+                val v = ContentValues().apply {
+                    put(MediaStore.Downloads.DISPLAY_NAME, safe)
+                    put(MediaStore.Downloads.MIME_TYPE, mime.ifEmpty { "application/octet-stream" })
+                    put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                }
+                val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v)!!
+                contentResolver.openOutputStream(uri)!!.use { it.write(Base64.decode(b64, Base64.DEFAULT)) }
+                runOnUiThread { Toast.makeText(this@MainActivity, "Saved $safe to Downloads", Toast.LENGTH_SHORT).show() }
+            }.onFailure { runOnUiThread { Toast.makeText(this@MainActivity, "Save failed: ${it.message}", Toast.LENGTH_LONG).show() } }
+        }
+    }
+
+    companion object {
+        private const val DOWNLOAD_HOOK = """
+(function(){ if (window.__atomDl) return; window.__atomDl = 1;
+document.addEventListener('click', function(e){
+  var a = e.target.closest && e.target.closest('a[download]');
+  if (!a || a.href.indexOf('blob:') !== 0) return;
+  e.preventDefault(); e.stopPropagation();
+  fetch(a.href).then(function(r){ return r.blob(); }).then(function(b){
+    var fr = new FileReader();
+    fr.onload = function(){ AtomAndroid.save(a.download || 'file', b.type || '', String(fr.result).split(',')[1] || ''); };
+    fr.readAsDataURL(b);
+  });
+}, true); })();"""
+    }
+}
