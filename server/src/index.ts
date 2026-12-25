@@ -5,12 +5,15 @@
 
 import { DurableObject } from "cloudflare:workers";
 import { Registry } from "./registry";
+import { authApi, cleanup } from "./auth";
 
 export { Registry };
 
 export interface Env {
   ROOMS: DurableObjectNamespace<Room>;
   REGISTRY: DurableObjectNamespace<Registry>;
+  DB: D1Database; // accounts (see migrations/)
+  TURNSTILE_SECRET?: string; // optional secret: Cloudflare Turnstile on signup
   TURN_KEY_ID?: string; // wrangler.jsonc var: Cloudflare Realtime TURN key ID
   TURN_API_TOKEN?: string; // secret: `wrangler secret put TURN_API_TOKEN`
   ADMIN_TOKEN?: string; // secret: bearer token for /admin/api/*; unset = admin disabled
@@ -53,6 +56,7 @@ async function iceConfig(env: Env): Promise<{ body: unknown; turn: boolean }> {
 const CORS = {
   "access-control-allow-origin": "*",
   "access-control-allow-headers": "content-type, authorization",
+  "access-control-allow-methods": "GET, POST, DELETE, OPTIONS",
 };
 
 // ---- admin API ----------------------------------------------------------------------------------
@@ -136,6 +140,11 @@ export default {
 
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
 
+    if (/^\/(auth|me|users)(\/|$)/.test(url.pathname)) {
+      try { return await authApi(req, env, url); }
+      catch (e) { console.error("auth error", e); return Response.json({ error: "server error" }, { status: 500, headers: CORS }); }
+    }
+
     if (url.pathname.startsWith("/admin/api/")) return adminApi(req, env, url);
 
     if (url.pathname === "/ice") {
@@ -159,6 +168,7 @@ export default {
 
     return new Response("atomconnect-signaling ok", { headers: CORS });
   },
+  async scheduled(_ev: ScheduledController, env: Env) { await cleanup(env); },
 };
 
 type Attachment = { id: string; room: string; seen?: number; st?: number };

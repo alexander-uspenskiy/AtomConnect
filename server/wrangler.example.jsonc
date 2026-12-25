@@ -20,5 +20,12 @@
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["Room"] },
     { "tag": "v2", "new_sqlite_classes": ["Registry"] }
-  ]
+  ],
+  // Accounts database. Create with `npx wrangler d1 create atomconnect`, paste its id here, then
+  // `npx wrangler d1 migrations apply atomconnect --remote`.
+  "d1_databases": [
+    { "binding": "DB", "database_name": "atomconnect", "database_id": "<YOUR_D1_DATABASE_ID>", "migrations_dir": "migrations" }
+  ],
+  // Daily cleanup of expired sessions, stale devices and old rate-limit counters
+  "triggers": { "crons": ["17 3 * * *"] }
 }

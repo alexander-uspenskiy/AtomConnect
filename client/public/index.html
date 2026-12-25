@@ -225,9 +225,76 @@
     .rbtn { min-height:0; } .chat .ch button { min-height:0; }
   }
   @media (max-height:480px) { .chat { top:8px; bottom:76px; height:auto; } #local[data-pos^=b] { bottom:80px; } }
+  /* Identity dialog */
+  #idDlg { border:1px solid var(--line); border-radius:14px; background:var(--surface); color:var(--fg); padding:18px; width:min(420px,92vw); }
+  #idDlg::backdrop { background:#0007; }
+  #idDlg h2 { margin:0 0 6px; font-size:17px; }
+  #idDlg p { margin:6px 0; font-size:13px; color:var(--mute); line-height:1.4; }
+  #idDlg .big { font:600 24px ui-monospace,Menlo,monospace; letter-spacing:.06em; color:var(--fg); margin:10px 0; word-break:break-all; user-select:all; }
+  #idDlg .code { font:13px ui-monospace,Menlo,monospace; background:var(--surface2); border:1px solid var(--line); border-radius:8px; padding:8px 10px; word-break:break-all; user-select:all; color:var(--fg); }
+  #idDlg .btns { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0; }
+  #idDlg input { width:100%; box-sizing:border-box; font-size:14px; }
+  #idDlg .err { color:var(--danger); min-height:1em; }
+  #idDlg label { display:block; font-size:13px; color:var(--mute); margin:8px 0; }
+  #idDlg input { text-transform:none; margin-top:4px; display:block; }
+  #idDlg #acCodeIn { text-transform:uppercase; }
+  #idDlg .tabs { display:flex; gap:6px; flex-wrap:wrap; margin:8px 0; } #idDlg .tabs button.on { background:var(--accent); color:var(--accent-fg); border-color:transparent; }
+  #idDlg .hint { font-size:12px; min-height:1em; color:var(--mute); } #idDlg .hint.bad { color:var(--danger); }
+  #idDlg .small { font-size:12px; }
+  #idDlg summary { cursor:pointer; font-size:13px; margin:6px 0; }
+  #idDlg .dev { display:flex; align-items:center; gap:8px; padding:6px 0; font-size:13px; border-bottom:1px solid var(--line); } #idDlg .dev span { flex:1; min-width:0; } #idDlg .dev small { color:var(--mute); display:block; }
+  #idDlg hr { border:0; border-top:1px solid var(--line); margin:14px 0; }
 </style>
 </head>
 <body>
+<dialog id="idDlg" aria-label="My account">
+  <h2>My account</h2>
+
+  <div id="acOut">
+    <p>Your account gives you one ID you can use on every device. No phone number or email needed.</p>
+    <div class="tabs" role="tablist"><button class="secondary on" data-mode="in">Sign in</button><button class="secondary" data-mode="up">Create account</button><button class="secondary" data-mode="rec">Forgot password</button></div>
+    <label>Username<input id="acUser" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="20"></label>
+    <div class="hint" id="acUserHint"></div>
+    <label id="acCodeRow" style="display:none">Recovery code<input id="acCodeIn" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="from when you created the account"></label>
+    <label><span id="acPwLabel">Password</span><input id="acPw" type="password" autocomplete="current-password"></label>
+    <label id="acPw2Row" style="display:none">Repeat password<input id="acPw2" type="password" autocomplete="new-password"></label>
+    <div class="btns"><button id="acGo">Sign in</button></div>
+    <p class="small">Your password never leaves this device: only a derived key is sent to the server.</p>
+  </div>
+
+  <div id="acSaved" style="display:none">
+    <p><b>Save your recovery code now.</b> It is the only way back into your account if you forget the password, and it is shown only once.</p>
+    <div class="code" id="acSavedCode"></div>
+    <div class="btns"><button id="acSavedCopy" class="secondary">Copy</button><button id="acSavedDone">I saved it</button></div>
+  </div>
+
+  <div id="acIn" style="display:none">
+    <p>Signed in as <b id="acName"></b>. Your ID (share it so people can add you):</p>
+    <div class="big" id="idShow"></div>
+    <div class="btns"><button id="idCopy">Copy ID</button></div>
+    <hr>
+    <p><b>Your devices</b></p>
+    <div id="acDevices"></div>
+    <hr>
+    <details><summary>Change password</summary>
+      <label>Current password<input id="cpOld" type="password" autocomplete="current-password"></label>
+      <label>New password<input id="cpNew" type="password" autocomplete="new-password"></label>
+      <div class="btns"><button id="cpGo" class="secondary">Change password</button></div>
+      <p class="small">Other devices are signed out.</p>
+    </details>
+    <details><summary>New recovery code</summary>
+      <label>Password<input id="rcPw" type="password" autocomplete="current-password"></label>
+      <div class="btns"><button id="rcGo" class="secondary">Generate new code</button></div>
+      <p class="small">The old code stops working.</p>
+    </details>
+    <hr>
+    <div class="btns"><button id="acOutBtn" class="danger">Sign out</button></div>
+  </div>
+
+  <div class="err" id="idErr" role="alert"></div>
+  <div class="btns"><button id="idClose" class="secondary">Close</button></div>
+</dialog>
+
 <div id="update"><span>New version available</span><button id="reload">Reload</button></div>
 <header>
   <h1><a class="home" href="https://alexander-uspenskiy.github.io/AtomConnect/" target="_blank" rel="noopener" title="AtomConnect website"><img src="/favicon.svg" alt="" width="22" height="22"><span class="brand">AtomConnect</span></a><span id="ver"></span></h1>
@@ -235,6 +302,7 @@
   <button id="join">Join</button>
   <button id="linkBtn" class="secondary" title="Create invite link (uses room id, or generates one) and copy it" aria-label="Copy invite link"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 007.07 0l3-3a5 5 0 00-7.07-7.07l-1.5 1.5"/><path d="M14 11a5 5 0 00-7.07 0l-3 3a5 5 0 007.07 7.07l1.5-1.5"/></svg><span class="tl">Link</span></button>
 <div id="linkToast" role="status"></div>
+  <button id="idBtn" class="secondary" title="My ID: your identity, reusable on other devices" aria-label="My ID"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0116 0"/></svg><span class="tl">ID</span></button>
   <button id="theme" class="secondary" title="Theme: system / dark / light" aria-label="Theme"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v18" /><path d="M12 3a9 9 0 010 18z" fill="currentColor"/></svg><span class="tl">Theme: System</span></button>
   <button id="settingsBtn" class="secondary desktop-only" title="Camera, microphone and speaker">Settings</button>
   <span id="status" class="sys">idle</span>
@@ -309,7 +377,7 @@
 const $ = (id) => document.getElementById(id);
 // Version: bump on each release. Deployed copy also served as /version.json
 // ({"version": "..."}) so open tabs can detect a newer deploy.
-const VERSION = '0.9.24';
+const VERSION = '0.9.25';
 const BUILD = '2026-12-15';
 $('ver').textContent = ' v' + VERSION;
 $('ver').title = `build ${BUILD}`;
@@ -1079,6 +1147,110 @@ $('reactBtn').onclick = (e) => { e.stopPropagation(); setTray(!tray.classList.co
 document.addEventListener('click', (e) => { if (!tray.contains(e.target)) setTray(false); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setTray(false); });
 window.__acReady = true;
+// ---- Account: username + password, one ID on every device ----
+// The password never leaves the device: we derive a 256-bit key with PBKDF2 (salt = username) and send only that.
+const ACCT_KEY = 'acct';
+const acct = () => { try { return JSON.parse(store.get(ACCT_KEY) || 'null'); } catch (_e) { return null; } };
+const setAcct = (a) => { if (a) store.set(ACCT_KEY, JSON.stringify(a)); else { try { localStorage.removeItem(ACCT_KEY); } catch (_e) {} } };
+const deviceInfo = () => {
+  let id = store.get('did');
+  if (!id) { id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join(''); store.set('did', id); }
+  const app = /AtomConnectAndroid/.test(navigator.userAgent);
+  return { id, platform: app ? 'android' : 'web', name: app ? 'Android app' : 'Web browser (' + (navigator.userAgentData?.platform || navigator.platform || 'unknown') + ')' };
+};
+const fmtId = (id) => id.slice(0, 5) + '-' + id.slice(5);
+const fmtCode = (c) => fmtId(c.slice(0, 10)) + '.' + c.slice(10).match(/.{1,4}/g).join('-');
+// Crockford base32: case-insensitive, I/L read as 1, O as 0
+const normCode = (s) => String(s).toUpperCase().replace(/[^0-9A-Z]/g, '').replace(/[IL]/g, '1').replace(/O/g, '0');
+async function deriveKey(username, password) {
+  const enc = new TextEncoder(), km = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode('atomconnect:v1:' + username.toLowerCase()), iterations: 600000 }, km, 256);
+  return Array.from(new Uint8Array(bits), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+async function api(path, { method = 'POST', body, token } = {}) {
+  const r = await fetch(`${SCHEME[0]}://${SERVER}${path}`, { method, cache: 'no-store', headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...(token ? { authorization: 'Bearer ' + token } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(j.error || 'server ' + r.status), { status: r.status });
+  return j;
+}
+const authed = (path, opts = {}) => api(path, { ...opts, token: acct()?.token }).catch((e) => { if (e.status === 401 && acct() && !/password/.test(e.message)) { setAcct(null); renderAcct(); } throw e; });
+const setErr = (t) => { $('idErr').textContent = t || ''; };
+let acMode = 'in', pendingCode = null;
+function setMode(m) {
+  acMode = m; setErr('');
+  document.querySelectorAll('#acOut .tabs button').forEach((b) => b.classList.toggle('on', b.dataset.mode === m));
+  $('acCodeRow').style.display = m === 'rec' ? '' : 'none'; $('acPw2Row').style.display = m === 'in' ? 'none' : '';
+  $('acPwLabel').textContent = m === 'rec' ? 'New password' : 'Password';
+  $('acPw').autocomplete = m === 'in' ? 'current-password' : 'new-password';
+  $('acGo').textContent = { in: 'Sign in', up: 'Create account', rec: 'Reset password' }[m];
+  $('acUserHint').textContent = m === 'up' ? '3-20 characters: letters, digits, . _ -' : ''; $('acUserHint').className = 'hint';
+}
+document.querySelectorAll('#acOut .tabs button').forEach((b) => { b.onclick = () => setMode(b.dataset.mode); });
+let chkTimer = null;
+$('acUser').oninput = () => {
+  if (acMode !== 'up') return; clearTimeout(chkTimer); const u = $('acUser').value.trim(), h = $('acUserHint');
+  if (!/^[a-z0-9][a-z0-9_.-]{2,19}$/i.test(u)) { h.textContent = '3-20 characters: letters, digits, . _ -'; h.className = 'hint'; return; }
+  chkTimer = setTimeout(async () => { try { const r = await api('/users/check?username=' + encodeURIComponent(u), { method: 'GET' }); if ($('acUser').value.trim() === u) { h.textContent = r.available ? 'Available' : 'Not available'; h.className = 'hint' + (r.available ? '' : ' bad'); } } catch (_e) {} }, 400);
+};
+function renderAcct() {
+  const a = acct();
+  $('acOut').style.display = !a && !pendingCode ? '' : 'none';
+  $('acSaved').style.display = pendingCode ? '' : 'none';
+  $('acIn').style.display = a && !pendingCode ? '' : 'none';
+  $('idBtn').classList.toggle('has-id', !!a); $('idBtn').title = a ? 'Account: ' + a.username : 'Account: sign in or create one';
+  if (pendingCode) $('acSavedCode').textContent = fmtCode(pendingCode);
+  if (a && !pendingCode) { $('acName').textContent = a.username; $('idShow').textContent = fmtId(a.userId); loadDevices(); }
+}
+async function loadDevices() {
+  try {
+    const me = await authed('/me', { method: 'GET' }), box = $('acDevices'); box.textContent = '';
+    for (const d of me.devices) {
+      const row = document.createElement('div'); row.className = 'dev';
+      const t = document.createElement('span'); t.textContent = d.name + (d.id === me.deviceId ? ' (this device)' : '');
+      const sm = document.createElement('small'); sm.textContent = 'last active ' + new Date(d.last_seen * 1000).toLocaleString(); t.append(sm); row.append(t);
+      if (d.id !== me.deviceId) { const b = document.createElement('button'); b.className = 'secondary'; b.textContent = 'Remove'; b.onclick = async () => { b.disabled = true; try { await authed('/me/devices/' + d.id, { method: 'DELETE' }); loadDevices(); } catch (e) { setErr(e.message); b.disabled = false; } }; row.append(b); }
+      box.append(row);
+    }
+  } catch (_e) {}
+}
+function accepted(r) { setAcct({ userId: r.userId, username: r.username, token: r.token }); if (r.recoveryCode) pendingCode = r.recoveryCode; ['acPw', 'acPw2', 'acCodeIn'].forEach((i) => { $(i).value = ''; }); renderAcct(); }
+$('acGo').onclick = async (e) => {
+  const username = $('acUser').value.trim(), pw = $('acPw').value; setErr('');
+  if (!/^[a-z0-9][a-z0-9_.-]{2,19}$/i.test(username)) return setErr('Username: 3-20 characters, letters, digits, . _ -');
+  if (pw.length < 8) return setErr('Password must be at least 8 characters');
+  if (acMode !== 'in' && pw !== $('acPw2').value) return setErr('Passwords do not match');
+  const label = e.target.textContent; e.target.disabled = true; e.target.textContent = 'Working...';
+  try {
+    const authKey = await deriveKey(username, pw), device = deviceInfo();
+    if (acMode === 'in') accepted(await api('/auth/login', { body: { username, authKey, device } }));
+    else if (acMode === 'up') accepted(await api('/auth/signup', { body: { username, authKey, device } }));
+    else { const code = normCode($('acCodeIn').value); if (code.length !== 36) throw new Error('Recovery code has 36 characters'); accepted(await api('/auth/recover', { body: { username, authKey, code, device } })); }
+  } catch (err) { setErr(err.message); }
+  e.target.disabled = false; e.target.textContent = label;
+};
+['acUser', 'acPw', 'acPw2', 'acCodeIn'].forEach((i) => $(i).addEventListener('keydown', (e) => { if (e.key === 'Enter') $('acGo').click(); }));
+const copyText = async (t, el, label) => { try { await navigator.clipboard.writeText(t); el.textContent = 'Copied'; setTimeout(() => el.textContent = label, 1500); } catch (_e) { setErr('Copy failed: select the text and copy manually'); } };
+$('idBtn').onclick = () => { setMode(acMode); renderAcct(); $('idDlg').showModal(); };
+$('idClose').onclick = () => { if (pendingCode && !confirm('You have not confirmed saving your recovery code. Close anyway? It will not be shown again.')) return; pendingCode = null; renderAcct(); $('idDlg').close(); };
+$('idCopy').onclick = (e) => copyText(fmtId(acct().userId), e.target, 'Copy ID');
+$('acSavedCopy').onclick = (e) => copyText(fmtCode(pendingCode), e.target, 'Copy');
+$('acSavedDone').onclick = () => { pendingCode = null; renderAcct(); };
+$('acOutBtn').onclick = async () => { try { await authed('/auth/logout'); } catch (_e) {} setAcct(null); renderAcct(); };
+$('cpGo').onclick = async (e) => {
+  const a = acct(), o = $('cpOld').value, n = $('cpNew').value; setErr('');
+  if (n.length < 8) return setErr('New password must be at least 8 characters');
+  e.target.disabled = true;
+  try { await authed('/me/password', { body: { authKey: await deriveKey(a.username, o), newAuthKey: await deriveKey(a.username, n) } }); $('cpOld').value = $('cpNew').value = ''; setErr(''); e.target.textContent = 'Changed'; setTimeout(() => e.target.textContent = 'Change password', 2000); loadDevices(); }
+  catch (err) { setErr(err.message); }
+  e.target.disabled = false;
+};
+$('rcGo').onclick = async (e) => {
+  const a = acct(); setErr(''); e.target.disabled = true;
+  try { const r = await authed('/me/recovery', { body: { authKey: await deriveKey(a.username, $('rcPw').value) } }); $('rcPw').value = ''; pendingCode = r.recoveryCode; renderAcct(); }
+  catch (err) { setErr(err.message); }
+  e.target.disabled = false;
+};
+setMode('in'); renderAcct();
 </script>
 </body>
 </html>

@@ -1,0 +1,252 @@
+// Accounts on D1. The password never reaches the server: the client derives a 256-bit key from
+// (username, password) with PBKDF2 and sends it as `authKey`; we store only SHA-256(authKey + salt).
+// (Workers Free allows ~10 ms CPU per request, too little for a slow server-side password hash.)
+// Sessions are random bearer tokens stored hashed. Each device has its own session.
+
+import type { Env } from "./index";
+
+const CORS = {
+  "access-control-allow-origin": "*",
+  "access-control-allow-headers": "content-type, authorization",
+  "access-control-allow-methods": "GET, POST, DELETE, OPTIONS",
+};
+const json = (b: unknown, status = 200) => Response.json(b, { status, headers: { ...CORS, "cache-control": "no-store" } });
+const err = (msg: string, status = 400) => json({ error: msg }, status);
+
+const B32 = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"; // Crockford base32 (no I, L, O, U)
+const randB32 = (n: number) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => B32[b & 31]).join("");
+const hex = (u: Uint8Array) => [...u].map((b) => b.toString(16).padStart(2, "0")).join("");
+const sha256 = async (s: string) => hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s))));
+const randHex = (n: number) => hex(crypto.getRandomValues(new Uint8Array(n)));
+function timingEq(a: string, b: string): boolean {
+  let d = a.length ^ b.length;
+  for (let i = 0; i < Math.max(a.length, b.length); i++) d |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+  return d === 0;
+}
+
+const USERNAME_RE = /^[a-z0-9][a-z0-9_.-]{2,19}$/i;
+const RESERVED = new Set(["admin", "administrator", "root", "support", "atomconnect", "atom", "system", "moderator", "help", "security", "null", "undefined"]);
+const AUTHKEY_RE = /^[0-9a-f]{64}$/;
+const DEVICE_RE = /^[\w-]{8,64}$/;
+const SESSION_S = 30 * 86400;
+const SLIDE_S = 15 * 86400; // extend a session that has less than this left
+
+const now = () => Math.floor(Date.now() / 1000);
+const ip = (req: Request) => req.headers.get("cf-connecting-ip") || "unknown";
+
+/** Fixed-window counter in D1. Returns false when the limit is exceeded. */
+async function allow(env: Env, key: string, max: number, windowS: number): Promise<boolean> {
+  const t = now();
+  const r = await env.DB.prepare(
+    `INSERT INTO attempts(k, n, t) VALUES(?1, 1, ?2)
+     ON CONFLICT(k) DO UPDATE SET n = CASE WHEN ?2 - t > ?3 THEN 1 ELSE n + 1 END, t = CASE WHEN ?2 - t > ?3 THEN ?2 ELSE t END
+     RETURNING n`,
+  ).bind(key, t, windowS).first<{ n: number }>();
+  return (r?.n ?? 1) <= max;
+}
+
+async function turnstileOk(env: Env, token: unknown, remoteip: string): Promise<boolean> {
+  if (!env.TURNSTILE_SECRET) return true; // not configured: skip
+  if (typeof token !== "string" || !token) return false;
+  const r = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+    method: "POST",
+    body: new URLSearchParams({ secret: env.TURNSTILE_SECRET, response: token, remoteip }),
+  }).then((x) => x.json() as Promise<{ success?: boolean }>).catch(() => ({ success: false }));
+  return !!r.success;
+}
+
+type Device = { id: string; name: string; platform: string };
+function readDevice(v: unknown): Device | null {
+  const d = v as Partial<Device> | undefined;
+  if (!d || typeof d.id !== "string" || !DEVICE_RE.test(d.id)) return null;
+  const platform = ["web", "android", "ios"].includes(String(d.platform)) ? String(d.platform) : "web";
+  return { id: d.id, platform, name: String(d.name || platform).replace(/[\u0000-\u001f]/g, "").slice(0, 40) };
+}
+
+async function startSession(env: Env, userId: string, dev: Device) {
+  const token = randHex(32), t = now();
+  await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO devices(user_id, id, name, platform, created_at, last_seen) VALUES(?1, ?2, ?3, ?4, ?5, ?5)
+       ON CONFLICT(user_id, id) DO UPDATE SET name = ?3, platform = ?4, last_seen = ?5`,
+    ).bind(userId, dev.id, dev.name, dev.platform, t),
+    env.DB.prepare("INSERT INTO sessions(token_hash, user_id, device_id, created_at, expires_at) VALUES(?1, ?2, ?3, ?4, ?5)")
+      .bind(await sha256(token), userId, dev.id, t, t + SESSION_S),
+  ]);
+  return token;
+}
+
+const recoveryCode = (id: string, secret: string) => id + secret; // 10 + 26 chars; the client formats it
+
+type Authed = { userId: string; username: string; deviceId: string };
+async function authed(req: Request, env: Env): Promise<Authed | null> {
+  const tok = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  if (!/^[0-9a-f]{64}$/.test(tok)) return null;
+  const h = await sha256(tok), t = now();
+  const r = await env.DB.prepare(
+    "SELECT s.user_id, s.device_id, s.expires_at, u.username FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?1",
+  ).bind(h).first<{ user_id: string; device_id: string; expires_at: number; username: string }>();
+  if (!r || r.expires_at <= t) return null;
+  if (r.expires_at - t < SLIDE_S) {
+    await env.DB.batch([
+      env.DB.prepare("UPDATE sessions SET expires_at = ?2 WHERE token_hash = ?1").bind(h, t + SESSION_S),
+      env.DB.prepare("UPDATE devices SET last_seen = ?3 WHERE user_id = ?1 AND id = ?2").bind(r.user_id, r.device_id, t),
+    ]);
+  }
+  return { userId: r.user_id, username: r.username, deviceId: r.device_id };
+}
+
+/** Verifies the account password (authKey). Throttled per user so it can't be brute-forced. */
+async function checkPassword(env: Env, userId: string, authKey: unknown): Promise<boolean> {
+  if (typeof authKey !== "string" || !AUTHKEY_RE.test(authKey)) return false;
+  if (!(await allow(env, "pw:" + userId, 10, 600))) return false;
+  const u = await env.DB.prepare("SELECT auth_hash, salt FROM users WHERE id = ?1").bind(userId).first<{ auth_hash: string; salt: string }>();
+  return !!u && timingEq(await sha256(authKey + u.salt), u.auth_hash);
+}
+
+export async function authApi(req: Request, env: Env, url: URL): Promise<Response> {
+  const p = url.pathname, m = req.method;
+  if (!env.DB) return err("accounts database not configured", 503);
+  const body = async () => ((await req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
+
+  // ---- availability check (for the signup form)
+  if (p === "/users/check" && m === "GET") {
+    if (!(await allow(env, "chk:" + ip(req), 60, 600))) return err("too many requests", 429);
+    const u = url.searchParams.get("username") || "";
+    if (!USERNAME_RE.test(u) || RESERVED.has(u.toLowerCase())) return json({ available: false });
+    return json({ available: !(await env.DB.prepare("SELECT 1 FROM users WHERE username = ?1").bind(u).first()) });
+  }
+
+  // ---- signup
+  if (p === "/auth/signup" && m === "POST") {
+    const b = await body();
+    const username = String(b.username || "");
+    if (!USERNAME_RE.test(username)) return err("username: 3-20 characters, letters, digits, . _ -");
+    if (RESERVED.has(username.toLowerCase())) return err("username is reserved", 409);
+    if (typeof b.authKey !== "string" || !AUTHKEY_RE.test(b.authKey)) return err("bad password key");
+    const dev = readDevice(b.device);
+    if (!dev) return err("bad device");
+    if (!(await allow(env, "signup:" + ip(req), 5, 3600))) return err("too many signups from this network, try later", 429);
+    if (!(await turnstileOk(env, b.turnstile, ip(req)))) return err("captcha failed", 403);
+    const salt = randHex(16), authHash = await sha256(b.authKey + salt);
+    const secret = randB32(26), recoveryHash = await sha256(secret);
+    for (let i = 0; i < 5; i++) {
+      const id = randB32(10);
+      try {
+        await env.DB.prepare("INSERT INTO users(id, username, auth_hash, salt, recovery_hash, created_at) VALUES(?1, ?2, ?3, ?4, ?5, ?6)")
+          .bind(id, username, authHash, salt, recoveryHash, now()).run();
+      } catch (e) {
+        const msg = String((e as Error).message);
+        if (msg.includes("users.username")) return err("username is taken", 409);
+        if (msg.includes("users.id")) continue; // id collision: pick another
+        throw e;
+      }
+      const token = await startSession(env, id, dev);
+      return json({ userId: id, username, token, recoveryCode: recoveryCode(id, secret) });
+    }
+    return err("could not allocate id", 503);
+  }
+
+  // ---- login
+  if (p === "/auth/login" && m === "POST") {
+    const b = await body();
+    const username = String(b.username || ""), dev = readDevice(b.device);
+    if (!USERNAME_RE.test(username) || typeof b.authKey !== "string" || !AUTHKEY_RE.test(b.authKey) || !dev) return err("bad request");
+    if (!(await allow(env, "login:ip:" + ip(req), 40, 600)) || !(await allow(env, "login:u:" + username.toLowerCase(), 10, 600)))
+      return err("too many attempts, try again in a few minutes", 429);
+    const u = await env.DB.prepare("SELECT id, auth_hash, salt FROM users WHERE username = ?1").bind(username)
+      .first<{ id: string; auth_hash: string; salt: string }>();
+    const ok = timingEq(await sha256(b.authKey + (u?.salt ?? "0")), u?.auth_hash ?? "x"); // hash even for unknown users: same timing
+    if (!u || !ok) return err("wrong username or password", 401);
+    await env.DB.prepare("DELETE FROM attempts WHERE k = ?1").bind("login:u:" + username.toLowerCase()).run();
+    return json({ userId: u.id, username, token: await startSession(env, u.id, dev) });
+  }
+
+  // ---- recover (forgot password): username + recovery code + new password key. Rotates the code.
+  if (p === "/auth/recover" && m === "POST") {
+    const b = await body();
+    const username = String(b.username || ""), dev = readDevice(b.device);
+    const code = String(b.code || "").toUpperCase();
+    if (!USERNAME_RE.test(username) || !/^[0-9A-HJKMNP-TV-Z]{36}$/.test(code) || typeof b.authKey !== "string" || !AUTHKEY_RE.test(b.authKey) || !dev) return err("bad request");
+    if (!(await allow(env, "rec:ip:" + ip(req), 10, 3600)) || !(await allow(env, "rec:u:" + username.toLowerCase(), 5, 3600))) return err("too many attempts", 429);
+    const u = await env.DB.prepare("SELECT id, recovery_hash FROM users WHERE username = ?1").bind(username).first<{ id: string; recovery_hash: string }>();
+    const ok = timingEq(await sha256(code.slice(10)), u?.recovery_hash ?? "x");
+    if (!u || !ok || u.id !== code.slice(0, 10)) return err("username or recovery code is wrong", 401);
+    const salt = randHex(16), secret = randB32(26), t = now();
+    await env.DB.batch([
+      env.DB.prepare("UPDATE users SET auth_hash = ?2, salt = ?3, recovery_hash = ?4 WHERE id = ?1").bind(u.id, await sha256(b.authKey + salt), salt, await sha256(secret)),
+      env.DB.prepare("DELETE FROM sessions WHERE user_id = ?1").bind(u.id),
+      env.DB.prepare("DELETE FROM attempts WHERE k IN (?1, ?2)").bind("login:u:" + username.toLowerCase(), "pw:" + u.id),
+    ]);
+    void t;
+    return json({ userId: u.id, username, token: await startSession(env, u.id, dev), recoveryCode: recoveryCode(u.id, secret) });
+  }
+
+  // ---- everything below needs a session
+  const me = await authed(req, env);
+  if (!me) return err("not signed in", 401);
+
+  if (p === "/auth/logout" && m === "POST") {
+    await env.DB.prepare("DELETE FROM sessions WHERE token_hash = ?1")
+      .bind(await sha256((req.headers.get("authorization") || "").replace(/^Bearer\s+/i, ""))).run();
+    return json({ ok: true });
+  }
+
+  if (p === "/me" && m === "GET") {
+    const { results } = await env.DB.prepare("SELECT id, name, platform, created_at, last_seen FROM devices WHERE user_id = ?1 ORDER BY last_seen DESC")
+      .bind(me.userId).all<{ id: string; name: string; platform: string; created_at: number; last_seen: number }>();
+    return json({ userId: me.userId, username: me.username, deviceId: me.deviceId, devices: results });
+  }
+
+  const dm = p.match(/^\/me\/devices\/([\w-]{8,64})$/);
+  if (dm && m === "DELETE") {
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM sessions WHERE user_id = ?1 AND device_id = ?2").bind(me.userId, dm[1]),
+      env.DB.prepare("DELETE FROM devices WHERE user_id = ?1 AND id = ?2").bind(me.userId, dm[1]),
+    ]);
+    return json({ ok: true });
+  }
+
+  if (p === "/me/password" && m === "POST") {
+    const b = await body();
+    if (typeof b.newAuthKey !== "string" || !AUTHKEY_RE.test(b.newAuthKey)) return err("bad password key");
+    if (!(await checkPassword(env, me.userId, b.authKey))) return err("current password is wrong", 401);
+    const salt = randHex(16);
+    await env.DB.batch([
+      env.DB.prepare("UPDATE users SET auth_hash = ?2, salt = ?3 WHERE id = ?1").bind(me.userId, await sha256(b.newAuthKey + salt), salt),
+      // sign out every other device
+      env.DB.prepare("DELETE FROM sessions WHERE user_id = ?1 AND device_id != ?2").bind(me.userId, me.deviceId),
+    ]);
+    return json({ ok: true });
+  }
+
+  if (p === "/me/recovery" && m === "POST") {
+    const b = await body();
+    if (!(await checkPassword(env, me.userId, b.authKey))) return err("password is wrong", 401);
+    const secret = randB32(26);
+    await env.DB.prepare("UPDATE users SET recovery_hash = ?2 WHERE id = ?1").bind(me.userId, await sha256(secret)).run();
+    return json({ recoveryCode: recoveryCode(me.userId, secret) });
+  }
+
+  // Find a user by username or id (for the contact book). Returns only public fields.
+  if (p === "/users/lookup" && m === "GET") {
+    if (!(await allow(env, "look:" + me.userId, 60, 60))) return err("too many requests", 429);
+    const q = (url.searchParams.get("q") || "").trim();
+    const r = /^[0-9A-HJKMNP-TV-Z]{10}$/i.test(q)
+      ? await env.DB.prepare("SELECT id, username FROM users WHERE id = ?1").bind(q.toUpperCase()).first()
+      : USERNAME_RE.test(q) ? await env.DB.prepare("SELECT id, username FROM users WHERE username = ?1").bind(q).first() : null;
+    return r ? json(r) : err("not found", 404);
+  }
+
+  return err("not found", 404);
+}
+
+/** Daily cron: drop expired sessions, old counters and devices unseen for 90 days. */
+export async function cleanup(env: Env) {
+  const t = now();
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM sessions WHERE expires_at < ?1").bind(t),
+    env.DB.prepare("DELETE FROM attempts WHERE t < ?1").bind(t - 86400),
+    env.DB.prepare("DELETE FROM devices WHERE last_seen < ?1").bind(t - 90 * 86400),
+  ]);
+}
