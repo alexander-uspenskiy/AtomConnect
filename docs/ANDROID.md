@@ -45,3 +45,7 @@ Settings > Apps > Manage apps > AtomConnect > Other permissions:
 - Display pop-up windows while running in the background
 
 Also set Autostart on and Battery saver to "No restrictions". Reinstalling the app resets these. For development over USB: `adb shell appops set app.atomconnect.client 10020 allow` and `... 10021 allow` (run after the first launch).
+
+## Direct download link
+
+The signed APK is served by the client Worker: https://atomconnect-client.atomhealth.workers.dev/download/ (page) and `/download/AtomConnect.apk` (file). To publish a new release: copy `android/dist/AtomConnect-<version>.apk` to `client/public/download/AtomConnect.apk` (the .apk is gitignored), update the version, size and SHA-256 in `client/public/download/index.html`, then `wrangler deploy` in `client/`.

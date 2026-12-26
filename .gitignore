@@ -7,3 +7,6 @@ logs/
 .DS_Store
 # real deployment config (account/TURN key IDs); copy from server/wrangler.example.jsonc
 server/wrangler.jsonc
+
+# Android APK served at /download/AtomConnect.apk (copy from android/dist, then wrangler deploy)
+client/public/download/*.apk
