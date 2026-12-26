@@ -53,3 +53,7 @@ CF_ACCOUNT_ID=<your account id> scripts/cf-usage.sh [--notify]
 
 - 1:1 calls only for now (`MAX_PEERS = 2`); group calls would need an SFU.
 - `server/wrangler.jsonc`, `.wrangler/`, `logs/` and `.dev.vars` are git-ignored.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
