@@ -29,15 +29,25 @@ Ship an update: bump `version` in `desktop/package.json`, push a tag `desktop-vX
 
 ## Signing
 
-**Windows (recommended: Azure Trusted Signing, about $10/month, no hardware token).** CI signs automatically once these exist in the GitHub repo settings:
+**Windows: free, via SignPath Foundation (for open-source projects).** CI is already wired (`sign-win` job in `.github/workflows/desktop.yml`, `.signpath/artifact-configuration.xml`); it stays off until the project is approved:
 
-1. In Azure: create a Trusted Signing account, pass identity validation, create a certificate profile, and an app registration (service principal) with the "Trusted Signing Certificate Profile Signer" role.
-2. Repo secrets: `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`. Repo variables: `AZURE_SIGN_ENDPOINT` (e.g. `https://weu.codesigning.azure.net`), `AZURE_SIGN_ACCOUNT`, `AZURE_SIGN_PROFILE`, `AZURE_SIGN_PUBLISHER` (the certificate subject, e.g. `CN=Your Name`).
-3. Push a tag. The updater then also verifies that updates are signed by that publisher.
+1. The repo needs an OSI-approved license file (`LICENSE`), a public repository, and the "Code signing policy" section below in this README.
+2. Apply at https://signpath.org/foundation/apply (project name AtomConnect, repo URL, you as maintainer and approver). Approval takes a few days.
+3. After approval, in SignPath create the project with slug `atomconnect`, the artifact configuration from `.signpath/artifact-configuration.xml`, and two signing policies: `test-signing` and `release-signing` (the release one with a manual approval by you).
+4. In the GitHub repo settings add the **variables** `SIGNPATH_ORGANIZATION_ID`, `SIGNPATH_PROJECT_SLUG`, and the **secret** `SIGNPATH_API_TOKEN` (a SignPath CI user token). Install the SignPath GitHub app/trusted build system as SignPath instructs.
+5. Push a `desktop-v*` tag. CI builds, SignPath signs `AtomConnect-Setup.exe` (publisher shows as "SignPath Foundation"), `scripts/fix-update-metadata.js` recomputes the hash in `latest.yml` so auto-update still verifies, and the signed installer is published. Signed updates are full downloads (the blockmap for differential updates is dropped).
 
-Free alternative for open-source projects: SignPath Foundation (apply at signpath.org; needs an OSS license in the repo). Classic OV/EV certificates now ship on hardware tokens, which can't be used in CI.
+A freshly signed app still builds SmartScreen reputation over time; the warning shrinks as more people install it.
 
 **macOS:** Apple Developer ID Application certificate, then `CSC_LINK`, `CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`, and `"notarize": true` under `build.mac`. Needed before Mac auto-update can work.
+
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+- Releases are built from this public repository by GitHub Actions and submitted to SignPath from that workflow; nothing is signed from a developer machine.
+- Roles: Author and Reviewer = repository maintainers; Approver of release signing = the project owner.
+- Privacy: the desktop app connects only to the configured AtomConnect server (and, once per start, to GitHub to look for a newer version). It sends no telemetry.
 
 ## How it talks to the page
 

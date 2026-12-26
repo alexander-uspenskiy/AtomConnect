@@ -2,62 +2,99 @@ name: desktop
 on:
   push:
     branches: [main]
-    paths: ['desktop/**', '.github/workflows/desktop.yml']
+    paths: ['desktop/**', '.github/workflows/desktop.yml', '.signpath/**']
     tags: ['desktop-v*']
   workflow_dispatch:
+
 jobs:
-  build:
-    strategy:
-      matrix:
-        include:
-          - { os: macos-latest, script: dist:mac }
-          - { os: windows-latest, script: dist:win }
-    runs-on: ${{ matrix.os }}
-    env:
-      AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+  build-win:
+    runs-on: windows-latest
     defaults: { run: { working-directory: desktop } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm ci || npm install
-      # Windows, signed: Azure Trusted Signing, used only when the Azure secrets exist (see desktop/README.md)
-      - name: Build (signed)
-        if: matrix.os == 'windows-latest' && env.AZURE_CLIENT_ID != ''
-        run: >
-          npm run dist:win --
-          -c.win.azureSignOptions.endpoint="${{ vars.AZURE_SIGN_ENDPOINT }}"
-          -c.win.azureSignOptions.codeSigningAccountName="${{ vars.AZURE_SIGN_ACCOUNT }}"
-          -c.win.azureSignOptions.certificateProfileName="${{ vars.AZURE_SIGN_PROFILE }}"
-          -c.win.azureSignOptions.publisherName="${{ vars.AZURE_SIGN_PUBLISHER }}"
-        env:
-          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
-          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
-          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
-      - name: Build (unsigned)
-        if: matrix.os != 'windows-latest' || env.AZURE_CLIENT_ID == ''
-        run: npm run ${{ matrix.script }}
-        env:
-          CSC_IDENTITY_AUTO_DISCOVERY: 'false' # unsigned until signing is configured
+      - run: npm run dist:win
       - uses: actions/upload-artifact@v4
         with:
-          name: atomconnect-${{ matrix.os }}
+          name: win-unsigned
           path: |
-            desktop/dist/*.dmg
             desktop/dist/*.exe
             desktop/dist/latest*.yml
             desktop/dist/*.blockmap
+
+  build-mac:
+    runs-on: macos-latest
+    defaults: { run: { working-directory: desktop } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci || npm install
+      - run: npm run dist:mac
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false' # unsigned until an Apple Developer ID is configured
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac
+          path: |
+            desktop/dist/*.dmg
+            desktop/dist/latest*.yml
+
+  # Free Windows code signing from SignPath Foundation (open-source projects). Runs only once the repository variable
+  # SIGNPATH_ORGANIZATION_ID exists, i.e. after SignPath approved the project; see desktop/README.md.
+  sign-win:
+    needs: build-win
+    if: vars.SIGNPATH_ORGANIZATION_ID != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: win-unsigned, path: unsigned }
+      - id: up
+        uses: actions/upload-artifact@v4
+        with:
+          name: win-exe-to-sign
+          path: unsigned/AtomConnect-Setup.exe
+      - uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ startsWith(github.ref, 'refs/tags/desktop-v') && 'release-signing' || 'test-signing' }}
+          github-artifact-id: ${{ steps.up.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signed
+      - name: Rebuild update metadata for the signed installer
+        run: |
+          cp unsigned/latest.yml signed/latest.yml
+          node scripts/fix-update-metadata.js signed
+      - uses: actions/upload-artifact@v4
+        with:
+          name: win-signed
+          path: |
+            signed/AtomConnect-Setup.exe
+            signed/latest.yml
+
+  # A tag like desktop-v0.1.2 publishes the installers; the download page links to releases/latest/download/<fixed name>
   release:
-    # a tag like desktop-v0.1.0 publishes the installers; the download page links to releases/latest/download/<fixed name>
-    if: startsWith(github.ref, 'refs/tags/desktop-v')
-    needs: build
+    if: startsWith(github.ref, 'refs/tags/desktop-v') && !cancelled() && needs.build-win.result == 'success' && needs.build-mac.result == 'success' && (needs.sign-win.result == 'success' || needs.sign-win.result == 'skipped')
+    needs: [build-win, build-mac, sign-win]
     runs-on: ubuntu-latest
     permissions: { contents: write }
     steps:
       - uses: actions/download-artifact@v4
-        with: { path: out, merge-multiple: true }
+        with: { name: mac, path: out }
+      - uses: actions/download-artifact@v4
+        with: { name: win-unsigned, path: out }
+      - name: Use the signed installer when there is one
+        if: needs.sign-win.result == 'success'
+        uses: actions/download-artifact@v4
+        with: { name: win-signed, path: out }
       - run: |
+          ls out
           gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" \
             --title "AtomConnect desktop ${GITHUB_REF_NAME#desktop-v}" \
-            --notes "Unsigned build. Windows: SmartScreen, More info, Run anyway. macOS: right-click the app, Open, the first time."
+            --notes "Windows installer is code-signed by SignPath Foundation once approved; macOS is not notarized yet (right-click, Open, the first time)."
         env: { GH_TOKEN: '${{ github.token }}' }
