@@ -10,6 +10,7 @@
   .card{padding:22px 22px;border:1px solid #e1e4ea;border-radius:20px;background:#fff;text-align:center}
   .card.you{border-color:#0f9484;box-shadow:0 0 0 2px #0f948433}
   h2{margin:0 0 2px;font-size:20px} .mute{color:#5d6675;margin:0 0 16px;font-size:14px}
+  .rec{display:inline-block;margin:-4px 0 10px;padding:2px 10px;border-radius:999px;background:#0f9484;color:#fff;font-size:12px;font-weight:600}
   a.btn{display:block;padding:13px;border-radius:999px;background:#0f9484;color:#fff;font-weight:600;text-decoration:none;font-size:16px;margin-top:8px}
   a.btn.alt{background:#e8ebf0;color:#14171c}
   ol{text-align:left;padding-left:20px;margin:16px 0 4px;font-size:14px} small{display:block;margin-top:12px;word-break:break-all;color:#5d6675;font-size:12px}
@@ -45,11 +46,32 @@
     <p class="mute">Not on the App Store yet. In any browser, open <b>atomconnect-client.atomhealth.workers.dev</b> and use Share &rarr; Add to Home Screen.</p>
   </section>
   <script>
-    // put the visitor's own platform first and highlight it
+    // Pick the download that fits the visitor: their own platform first and marked "Recommended", the rest below.
+    // ?os=android|ios|windows|mac|linux overrides the detection, so a link like /download/?os=android can be shared or put in a QR code.
     (function () {
-      var ua = navigator.userAgent, id = /Android/.test(ua) ? 'android' : /iPhone|iPad|iPod/.test(ua) ? 'iphone' : /Windows/.test(ua) ? 'windows' : /Mac/.test(ua) ? 'mac' : '';
-      var el = id && document.getElementById(id);
-      if (el) { el.classList.add('you'); el.parentNode.insertBefore(el, document.querySelector('header').nextSibling); }
+      var ua = navigator.userAgent, q = new URLSearchParams(location.search).get('os');
+      var id = q || (/Android/.test(ua) ? 'android' : /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? 'iphone' : /Windows/.test(ua) ? 'windows' : /Mac/.test(ua) ? 'mac' : /Linux|CrOS|X11/.test(ua) ? 'linux' : '');
+      if (id === 'ios') id = 'iphone';
+      var mobile = id === 'android' || id === 'iphone', head = document.querySelector('header'), main = document.querySelector('main');
+      var el = document.getElementById(id);
+      if (el) {
+        el.classList.add('you');
+        var tag = document.createElement('div'); tag.className = 'rec'; tag.textContent = 'Recommended for your device'; el.insertBefore(tag, el.firstChild);
+        main.insertBefore(el, head.nextSibling);
+      }
+      // Macs: the browser can say Apple silicon or Intel (Chromium only); otherwise both buttons stay as they are
+      if (id === 'mac' && navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) {
+        navigator.userAgentData.getHighEntropyValues(['architecture']).then(function (h) {
+          var arm = document.querySelector('#mac a[href*="arm64"]'), x64 = document.querySelector('#mac a[href*="x64"]');
+          if (h.architecture === 'x86') { x64.className = 'btn'; arm.className = 'btn alt'; x64.parentNode.insertBefore(x64, arm); }
+        }).catch(function () {});
+      }
+      // Desktop visitors: point to the phone app too; phone visitors: point to the computer apps
+      var note = document.createElement('p'); note.className = 'mute'; note.style.cssText = 'text-align:center;font-size:14px;margin:0';
+      if (mobile) note.innerHTML = 'Also for your computer: open <b>' + location.host + '/download/</b> there for Windows and Mac.';
+      else if (id === 'linux' || !id) note.innerHTML = 'There is no Linux app yet: <a href="/">use AtomConnect in your browser</a>, or get the phone and Windows/Mac apps below.';
+      else note.innerHTML = 'On your phone? Open <b>' + location.host + '/download/</b> there, or use <a href="?os=android">Android</a> / <a href="?os=iphone">iPhone</a> instructions.';
+      main.insertBefore(note, el ? el.nextSibling : head.nextSibling);
     })();
   </script>
   <p class="mute" style="text-align:center;font-size:13px;margin:0">Free code signing for the Windows app provided by <a href="https://signpath.io">SignPath.io</a>, certificate by <a href="https://signpath.org">SignPath Foundation</a>. <a href="https://github.com/alexander-uspenskiy/AtomConnect/blob/main/desktop/README.md#code-signing-policy">Code signing policy</a>. Source: <a href="https://github.com/alexander-uspenskiy/AtomConnect">GitHub</a> (MIT).</p>
