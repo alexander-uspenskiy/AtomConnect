@@ -32,6 +32,14 @@ final class WebModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
       #screen { display:none !important; }
       body { overscroll-behavior:none; }
     }
+    /* iOS zooms the page when a field under 16px gets focus, which pushes dialogs off screen */
+    input, select, textarea { font-size:16px !important; }
+    input[type=checkbox], input[type=radio], input[type=range] { font-size:inherit !important; }
+    """
+    /// Keep the page at 1x: no focus zoom, no pinch zoom (this is an app shell).
+    private static let noZoomScript = """
+    (function(){var m=document.querySelector('meta[name=viewport]');if(!m){m=document.createElement('meta');m.name='viewport';document.head.appendChild(m);}
+    m.content='width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover';})();
     """
     private static var cssScript: String {
         let js = "var s=document.createElement('style');s.textContent=`" + iosCSS + "`;(document.head||document.documentElement).appendChild(s);"
@@ -49,6 +57,7 @@ final class WebModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
         cfg.userContentController.add(self, name: "save")
         cfg.userContentController.add(self, name: "atom")
         cfg.userContentController.addUserScript(WKUserScript(source: Self.cssScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        cfg.userContentController.addUserScript(WKUserScript(source: Self.noZoomScript, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         cfg.userContentController.addUserScript(WKUserScript(source: Self.downloadHook, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         web.navigationDelegate = self
         web.uiDelegate = self
