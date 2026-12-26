@@ -94,12 +94,32 @@
   .chat .ch { display:flex; align-items:center; justify-content:space-between; font-weight:600; font-size:14px; padding:2px 4px; }
   .chat .ch button { width:30px; height:30px; padding:0; border-radius:50%; background:var(--surface2); color:var(--mute); font-size:18px; line-height:1; border:0; }
   #log { flex:1; min-height:0; overflow:auto; display:flex; flex-direction:column; gap:6px; padding:2px 2px; -webkit-overflow-scrolling:touch; }
-  #log p { margin:0; max-width:85%; padding:7px 12px; border-radius:16px; background:var(--surface2); word-break:break-word; align-self:flex-start; }
+  #log p { margin:0; position:relative; max-width:85%; padding:7px 12px; border-radius:16px; background:var(--surface2); word-break:break-word; align-self:flex-start; }
   #log .me { align-self:flex-end; background:var(--accent); color:var(--accent-fg); }
   #log .sys { align-self:center; max-width:100%; background:none; color:var(--mute); font-size:12px; padding:2px; text-align:center; }
   form#chat { display:flex; gap:6px; } form#chat input { flex:1; min-width:0; border-radius:999px; padding:9px 14px; }
   form#chat button { border-radius:999px; }
   form#chat #attach { padding:0 12px; font-size:16px; line-height:1; }
+  form#chat #emo { padding:0 10px; font-size:17px; line-height:1; }
+  /* emoji picker + message reactions */
+  #emojiPop { position:fixed; z-index:60; width:304px; max-width:calc(100vw - 16px); background:var(--surface); color:var(--fg); border:1px solid var(--line); border-radius:16px; box-shadow:0 14px 44px #0007; overflow:hidden; }
+  #emojiPop[hidden], #rxBar[hidden] { display:none; }
+  #emojiPop .etabs { display:flex; border-bottom:1px solid var(--line); background:var(--surface2); }
+  #emojiPop .etabs button { flex:1; min-height:0; padding:7px 0; font-size:18px; line-height:1; background:transparent; border:0; border-bottom:2px solid transparent; border-radius:0; }
+  #emojiPop .etabs button.on { border-bottom-color:var(--accent); }
+  #emojiPop .egrid { display:grid; grid-template-columns:repeat(8,1fr); gap:2px; padding:6px; height:208px; overflow-y:auto; -webkit-overflow-scrolling:touch; }
+  #emojiPop .egrid button, #rxBar button { min-height:0; padding:0; background:transparent; border:0; border-radius:8px; font-size:22px; line-height:1; height:34px; }
+  #emojiPop .egrid button:hover, #rxBar button:hover { background:var(--surface2); }
+  #rxBar { position:fixed; z-index:61; display:flex; gap:2px; padding:4px 6px; background:var(--surface); border:1px solid var(--line); border-radius:999px; box-shadow:0 8px 30px #0006; }
+  #rxBar button { width:36px; height:36px; font-size:22px; transition:transform .1s; } #rxBar button:hover { transform:scale(1.2); }
+  .rxs { display:flex; flex-wrap:wrap; gap:4px; margin-top:4px; } .rxs:empty { display:none; }
+  .rxc { display:inline-flex; align-items:center; gap:3px; padding:1px 7px; min-height:0; border-radius:999px; font-size:13px; line-height:1.5; background:var(--surface2); color:var(--fg); border:1px solid var(--line); cursor:pointer; }
+  .rxc.mine { border-color:var(--accent); background:color-mix(in srgb, var(--accent) 18%, var(--surface)); }
+  .rxc i { font-style:normal; font-size:11px; opacity:.8; }
+  .rxh { position:absolute; top:50%; transform:translateY(-50%); width:26px; height:26px; min-height:0; padding:0; border-radius:50%; background:var(--surface); color:var(--fg); border:1px solid var(--line); font-size:14px; line-height:1; opacity:0; transition:opacity .12s; display:none; z-index:2; }
+  .rxh.l { right:calc(100% + 4px); } .rxh.r { left:calc(100% + 4px); }
+  @media (hover:hover) and (pointer:fine) { .rxh { display:block; } .rxm:hover > .rxh, .rxh:focus-visible { opacity:1; } }
+  .rxm { position:relative; -webkit-touch-callout:none; }
   #log .file { display:flex; flex-direction:column; gap:4px; min-width:150px; }
   #log .file progress { width:100%; height:6px; accent-color:currentColor; }
   #log .file .fs { font-size:12px; opacity:.85; } #log .file a { color:inherit; font-weight:600; }
@@ -650,7 +670,7 @@
         <div id="hmSug" hidden><span>Not in your contacts</span><button id="hmAdd">Add contact</button></div>
         <div id="hmLog" role="log" aria-live="polite" aria-label="Messages"></div>
         <div id="hmCount" hidden></div>
-        <form id="hmForm" autocomplete="off"><button type="button" id="hmAttach" class="icb" aria-label="Attach a file or photo" title="Attach a file or photo"></button><input type="file" id="hmFile" multiple hidden><input type="file" id="hmCam" accept="image/*" capture="environment" hidden><input type="file" id="hmPic" accept="image/*,video/*" multiple hidden><textarea id="hmInput" rows="1" placeholder="Message" maxlength="2000" enterkeyhint="send" aria-label="Message"></textarea><button id="hmSend" aria-label="Send" title="Send" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg></button></form>
+        <form id="hmForm" autocomplete="off"><button type="button" id="hmAttach" class="icb" aria-label="Attach a file or photo" title="Attach a file or photo"></button><input type="file" id="hmFile" multiple hidden><input type="file" id="hmCam" accept="image/*" capture="environment" hidden><input type="file" id="hmPic" accept="image/*,video/*" multiple hidden><button type="button" id="hmEmo" class="icb" aria-label="Emoji" title="Emoji" style="font-size:22px;line-height:1">&#128578;</button><textarea id="hmInput" rows="1" placeholder="Message" maxlength="2000" enterkeyhint="send" aria-label="Message"></textarea><button id="hmSend" aria-label="Send" title="Send" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg></button></form>
       </div>
     </div>
   </div></div>
@@ -667,7 +687,7 @@
   <aside class="chat" id="chatPanel" aria-label="Chat" aria-hidden="true">
     <div class="ch"><span>Chat</span><button id="chatClose" aria-label="Close chat">&times;</button></div>
     <div id="log"></div>
-    <form id="chat"><button type="button" id="attach" class="secondary" title="Send a file (or drop it anywhere on the call)" aria-label="Send a file" disabled>&#128206;</button><input id="msg" placeholder="Message" autocomplete="off" enterkeyhint="send" disabled><button id="send" disabled>Send</button><input type="file" id="fileIn" multiple hidden></form>
+    <form id="chat"><button type="button" id="attach" class="secondary" title="Send a file (or drop it anywhere on the call)" aria-label="Send a file" disabled>&#128206;</button><button type="button" id="emo" class="secondary" title="Emoji" aria-label="Emoji" disabled>&#128578;</button><input id="msg" placeholder="Message" autocomplete="off" enterkeyhint="send" disabled><button id="send" disabled>Send</button><input type="file" id="fileIn" multiple hidden></form>
   </aside>
 
   <div class="controls" id="controls">
@@ -704,8 +724,8 @@
 const $ = (id) => document.getElementById(id);
 // Version: bump on each release. Deployed copy also served as /version.json
 // ({"version": "..."}) so open tabs can detect a newer deploy.
-const VERSION = '0.12.7';
-const BUILD = '2026-12-15';
+const VERSION = '0.12.8';
+const BUILD = '2026-12-26';
 $('ver').textContent = ' v' + VERSION;
 // The "Get the app" links lead to the download page, which picks Android, iPhone, Windows or Mac for the visitor; pointless inside the apps themselves
 if (window.AtomAndroid || window.AtomDesktop || /AtomConnect(iOS|Android|Desktop)/.test(navigator.userAgent)) document.querySelectorAll('#getApp, #getAppLink').forEach((a) => a.remove());
@@ -736,7 +756,7 @@ function releaseAwake() { try { wakeLock && wakeLock.release(); } catch (_e) {} 
 // Signaling server (override with ?server=host)
 const SERVER = new URLSearchParams(location.search).get('server') || 'atomconnect-signaling.atomhealth.workers.dev';
 const SCHEME = SERVER.startsWith('localhost') ? ['http', 'ws'] : ['https', 'wss'];
-const log = (t, cls = '') => { const p = document.createElement('p'); p.className = cls; if (cls === 'peer' || cls === 'me') linkify(p, t); else p.textContent = t; $('log').append(p); $('log').scrollTop = 1e9; };
+const log = (t, cls = '', id = '') => { const p = document.createElement('p'); p.className = cls; if (cls === 'peer' || cls === 'me') linkify(p, t); else p.textContent = t; if (id) { p.dataset.id = id; makeReactable(p, cls === 'me', (e) => callReact(id, e), () => (callRxState.get(id) || {}).me || ''); } $('log').append(p); $('log').scrollTop = 1e9; return p; };
 const setStatus = (t) => { $('status').textContent = t; $('status').style.display = t === 'idle' ? 'none' : ''; updateWait(t); };
 
 let ws, pc, dc, stream, statsTimer, remoteViewport = null, myId = null, peerId = null;
@@ -889,13 +909,14 @@ async function makeOffer(fresh) { await setLocal(pc.signalingState === 'have-rem
 function setupChannel(ch) {
   dc = ch;
   dc.binaryType = 'arraybuffer';
-  const chatEnable = (on) => { $('msg').disabled = !on; $('send').disabled = !on; $('attach').disabled = !on; };
+  const chatEnable = (on) => { $('msg').disabled = !on; $('send').disabled = !on; $('attach').disabled = !on; $('emo').disabled = !on; };
   dc.onopen = () => { chatEnable(true); reportViewport(); if (sharing) dc.send(JSON.stringify({ type: 'screen', on: true })); };
   dc.onclose = () => { chatEnable(false); abortTransfers('connection closed'); };
   dc.onmessage = (e) => {
     if (typeof e.data !== 'string') return onFileChunk(e.data);
     let m; try { m = JSON.parse(e.data); } catch (_e) { return; }
-    if (m.type === 'chat') { log(m.text, 'peer'); notifyNew(); }
+    if (m.type === 'chat') { log(m.text, 'peer', typeof m.id === 'string' ? m.id.slice(0, 24) : ''); notifyNew(); }
+    if (m.type === 'msgrx' && typeof m.id === 'string') callRx(m.id.slice(0, 24), 'peer', typeof m.emoji === 'string' ? m.emoji.slice(0, 16) : '');
     if (m.type === 'reaction') playReaction(m.emoji, false);
     if (m.type === 'viewport') { remoteViewport = m; adapt(); }
     if (m.type === 'screen') log(m.on ? 'peer is sharing their screen' : 'peer stopped sharing their screen', 'sys');
@@ -1393,7 +1414,8 @@ $('join').onclick = join;
 $('leave').onclick = () => leave();
 $('mute').onclick = () => { const t = stream.getAudioTracks()[0]; t.enabled = !t.enabled; $('mute').classList.toggle('off', !t.enabled); $('mute').title = t.enabled ? 'Mute' : 'Unmute'; };
 $('cam').onclick = () => { const t = stream.getVideoTracks()[0]; t.enabled = !t.enabled; $('cam').classList.toggle('off', !t.enabled); $('cam').title = t.enabled ? 'Turn camera off' : 'Turn camera on'; };
-$('chat').onsubmit = (e) => { e.preventDefault(); const text = $('msg').value.trim(); if (!text || !dc || dc.readyState !== 'open') return; dc.send(JSON.stringify({ type: 'chat', text })); log(text, 'me'); $('msg').value = ''; };
+$('chat').onsubmit = (e) => { e.preventDefault(); const text = $('msg').value.trim(); if (!text || !dc || dc.readyState !== 'open') return; const id = randHex(8); dc.send(JSON.stringify({ type: 'chat', id, text })); log(text, 'me', id); $('msg').value = ''; };
+$('emo').onclick = (e) => { e.stopPropagation(); openEmoji($('emo'), (em) => insertAt($('msg'), em)); };
 
 // ---- Video settings -----------------------------------------------------------------------------
 // Lighter video: capped bitrate + >=2x downscale (see adapt()) and 15 fps capture. Contrast: CSS filter on the incoming video (viewer side).
@@ -1781,6 +1803,109 @@ async function callContact(c) {
 }
 
 tellNative(acct()); // tell the Android app who is signed in (after a page load)
+// ---- Emoji picker + message reactions (in-call chat and home chat) ----
+const EMOJI_TABS = [
+  ['\u{1F600}', 'Smileys', '😀 😃 😄 😁 😆 😅 😂 🤣 🥲 😊 😇 🙂 🙃 😉 😌 😍 🥰 😘 😗 😙 😚 😋 😛 😝 😜 🤪 🤨 🧐 🤓 😎 🥳 😏 😒 😞 😔 😟 😕 🙁 😣 😖 😫 😩 🥺 😢 😭 😤 😠 😡 🤬 🤯 😳 🥵 🥶 😱 😨 😰 😥 😓 🤗 🤔 🤭 🤫 😶 😐 😑 😬 🙄 😯 😮 😲 🥱 😴 🤤 😪 😵 🤐 🥴 🤢 🤮 🤧 😷 🤒 🤕 😈 💀 🤡 👻 👽 🤖 💩'],
+  ['\u{1F44D}', 'Gestures', '👍 👎 👌 🤌 ✌️ 🤞 🤟 🤘 🤙 👈 👉 👆 👇 ☝️ ✋ 🖐️ 👋 🤚 🖖 👏 🙌 👐 🤲 🤝 🙏 ✍️ 💪 🦾 🫶 🫡 🤷 🤦 🙋 🙇 💃 🕺 👀 🧠'],
+  ['\u2764\uFE0F', 'Hearts & symbols', '❤️ 🧡 💛 💚 💙 💜 🖤 🤍 🤎 💔 ❣️ 💕 💞 💓 💗 💖 💘 💝 💯 💢 💥 💫 💦 💨 🔥 ✨ ⭐ 🌟 🎉 🎊 🎁 🏆 ✅ ❌ ❓ ❗ ‼️ ⚠️ 🚫 ➕ ➖ 💤'],
+  ['\u{1F436}', 'Animals & food', '🐶 🐱 🐭 🐹 🐰 🦊 🐻 🐼 🐨 🐯 🦁 🐮 🐷 🐸 🐵 🙈 🙉 🙊 🐔 🐧 🐦 🦄 🐝 🦋 🐢 🐙 🐬 🍎 🍌 🍉 🍓 🍕 🍔 🍟 🌭 🌮 🍣 🍩 🍪 🎂 🍰 🍫 🍿 ☕ 🍺 🍷 🥂'],
+  ['\u26BD', 'Activities & objects', '⚽ 🏀 🏈 🎾 🏐 🎮 🎲 🎯 🎵 🎶 🎤 🎧 🎸 🎬 📷 💻 📱 💡 📌 📎 ✏️ 📚 🚀 ✈️ 🚗 🏠 🌈 ☀️ 🌙 ⛄ 🌍 🌸 🌹 🌴'],
+].map(([i, n, l]) => ({ i, n, l: l.split(' ') }));
+const QUICK_RX = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
+const emojiPop = el('div'); emojiPop.id = 'emojiPop'; emojiPop.hidden = true; emojiPop.setAttribute('role', 'dialog'); emojiPop.setAttribute('aria-label', 'Emoji');
+const rxBar = el('div'); rxBar.id = 'rxBar'; rxBar.hidden = true; rxBar.setAttribute('role', 'menu'); rxBar.setAttribute('aria-label', 'React');
+let emojiCb = null, emojiClose = false, emojiTab = 0;
+function placeNear(box, anchor) {
+  box.style.visibility = 'hidden'; box.hidden = false;
+  const r = anchor.getBoundingClientRect(), w = box.offsetWidth, h = box.offsetHeight, vw = innerWidth, vh = innerHeight;
+  const left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, vw - w - 8));
+  let top = r.top - h - 8; if (top < 8) top = Math.min(r.bottom + 8, vh - h - 8);
+  box.style.left = left + 'px'; box.style.top = Math.max(8, top) + 'px'; box.style.visibility = '';
+}
+function closeEmoji() { emojiPop.hidden = true; rxBar.hidden = true; emojiCb = null; }
+function paintEmojiTab() {
+  const tabs = emojiPop.firstChild, grid = emojiPop.lastChild; grid.textContent = ''; grid.scrollTop = 0;
+  [...tabs.children].forEach((b, i) => b.classList.toggle('on', i === emojiTab));
+  for (const e of EMOJI_TABS[emojiTab].l) { const b = el('button', null, e); b.type = 'button'; b.setAttribute('aria-label', e); grid.append(b); }
+}
+{
+  const tabs = el('div', 'etabs'), grid = el('div', 'egrid');
+  EMOJI_TABS.forEach((t, i) => { const b = el('button', null, t.i); b.type = 'button'; b.title = t.n; b.setAttribute('aria-label', t.n); b.onclick = () => { emojiTab = i; paintEmojiTab(); }; tabs.append(b); });
+  grid.onclick = (e) => { const b = e.target.closest('button'); if (!b || !emojiCb) return; const cb = emojiCb, em = b.textContent; if (emojiClose) closeEmoji(); cb(em); };
+  emojiPop.append(tabs, grid); document.body.append(emojiPop, rxBar);
+  // keep the text field focused (and the phone keyboard up) while picking
+  for (const n of [emojiPop, rxBar]) n.addEventListener('mousedown', (e) => e.preventDefault());
+  document.addEventListener('pointerdown', (e) => { if (!emojiPop.hidden && !emojiPop.contains(e.target) && !(e.target.closest && e.target.closest('#emo, #hmEmo'))) closeEmoji(); if (!rxBar.hidden && !rxBar.contains(e.target) && !emojiPop.contains(e.target)) closeEmoji(); }, true);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && (!emojiPop.hidden || !rxBar.hidden)) { closeEmoji(); e.stopPropagation(); } }, true);
+  addEventListener('resize', closeEmoji);
+}
+function openEmoji(anchor, cb, closeOnPick) {
+  if (!emojiPop.hidden && emojiCb && !closeOnPick && anchor.id && anchor === emojiPop._anchor) return closeEmoji(); // second click on the button closes it
+  closeEmoji(); emojiCb = cb; emojiClose = !!closeOnPick; emojiPop._anchor = anchor; paintEmojiTab(); placeNear(emojiPop, anchor);
+}
+function insertAt(inp, s) {
+  if (!inp || inp.disabled) return;
+  const a = inp.selectionStart == null ? inp.value.length : inp.selectionStart, b = inp.selectionEnd == null ? a : inp.selectionEnd;
+  if (inp.maxLength > 0 && inp.value.length - (b - a) + s.length > inp.maxLength) return;
+  inp.setRangeText(s, a, b, 'end'); inp.dispatchEvent(new Event('input', { bubbles: true })); inp.focus();
+}
+// quick reaction bar above a message; the "+" opens the full picker
+function pickReaction(node, current, cb) {
+  closeEmoji(); rxBar.textContent = '';
+  for (const e of QUICK_RX) { const b = el('button', null, e); b.type = 'button'; b.setAttribute('role', 'menuitem'); b.setAttribute('aria-label', 'React ' + e); if (e === current) b.style.background = 'var(--surface2)'; b.onclick = () => { closeEmoji(); cb(e); }; rxBar.append(b); }
+  const more = el('button', null, '+'); more.type = 'button'; more.setAttribute('aria-label', 'More reactions'); more.style.fontSize = '20px';
+  more.onclick = () => { rxBar.hidden = true; openEmoji(node, cb, true); };
+  rxBar.append(more); placeNear(rxBar, node);
+}
+// double-click, long-press (touch) or the hover button opens the reaction bar on a message node
+function makeReactable(node, mine, cb, getCur) {
+  node.classList.add('rxm');
+  const open = () => pickReaction(node, getCur(), cb);
+  node.addEventListener('dblclick', (e) => { if (e.target.closest('a, button')) return; getSelection().removeAllRanges(); open(); });
+  let t = 0, sx = 0, sy = 0;
+  node.addEventListener('touchstart', (e) => { if (e.touches.length !== 1 || e.target.closest('a, button')) return; sx = e.touches[0].clientX; sy = e.touches[0].clientY; clearTimeout(t); t = setTimeout(() => { t = 0; open(); }, 450); }, { passive: true });
+  node.addEventListener('touchmove', (e) => { if (t && Math.hypot(e.touches[0].clientX - sx, e.touches[0].clientY - sy) > 10) { clearTimeout(t); t = 0; } }, { passive: true });
+  for (const ev of ['touchend', 'touchcancel']) node.addEventListener(ev, () => { clearTimeout(t); t = 0; });
+  node.addEventListener('contextmenu', (e) => { if (matchMedia('(pointer:coarse)').matches) e.preventDefault(); });
+  const h = el('button', 'rxh ' + (mine ? 'l' : 'r'), '\u{1F642}'); h.type = 'button'; h.setAttribute('aria-label', 'React to this message'); h.title = 'React';
+  h.onclick = (e) => { e.stopPropagation(); open(); }; node.append(h);
+}
+// reaction chips: state is { me, peer } (one emoji each); clicking a chip toggles your own
+function rxChips(st, toggle) {
+  if (!st || (!st.me && !st.peer)) return null;
+  const box = el('div', 'rxs'), counts = new Map();
+  for (const w of ['me', 'peer']) if (st[w]) counts.set(st[w], (counts.get(st[w]) || 0) + 1);
+  for (const [e, n] of counts) { const c = el('button', 'rxc' + (st.me === e ? ' mine' : ''), e); c.type = 'button'; c.setAttribute('aria-label', e + (n > 1 ? ' from both of you' : st.me === e ? ' from you' : ' from them')); if (n > 1) c.append(el('i', null, String(n))); c.onclick = (ev) => { ev.stopPropagation(); toggle(e); }; box.append(c); }
+  return box;
+}
+// in-call chat: reactions live only as long as the call
+const callRxState = new Map();
+function callRxPaint(id) {
+  const p = [...$('log').children].find((x) => x.dataset && x.dataset.id === id); if (!p) return;
+  const old = p.querySelector(':scope > .rxs'); if (old) old.remove();
+  const c = rxChips(callRxState.get(id), (e) => callReact(id, e)); if (c) { const h = p.querySelector(':scope > .rxh'); h ? p.insertBefore(c, h) : p.append(c); }
+}
+function callRx(id, who, emoji) { const st = callRxState.get(id) || {}; st[who] = emoji; callRxState.set(id, st); callRxPaint(id); if (who === 'peer' && emoji) notifyNew(false); }
+function callReact(id, e) {
+  if (!dc || dc.readyState !== 'open') return callToast('Not connected');
+  const next = ((callRxState.get(id) || {}).me === e) ? '' : e;
+  callRx(id, 'me', next); try { dc.send(JSON.stringify({ type: 'msgrx', id, emoji: next })); } catch (_e) {}
+}
+// home chat: a reaction is a tiny control message (AT + {k:"rx", t:<message id>, e:<emoji or "">}); the permanent copy is on each device
+async function reactMsg(m, e) {
+  const next = (m.rx && m.rx.me) === e ? '' : e;
+  m.rx = { ...(m.rx || {}), me: next }; await dbPut(m); if (openPeer === m.peer) renderConv();
+  try { await authed('/messages', { body: { id: randHex(12), to: m.peer, body: AT + JSON.stringify({ k: 'rx', t: m.id, e: next }) } }); }
+  catch (_e) { callToast('Reaction not sent'); }
+}
+async function applyRx(peer, id, e) {
+  if (typeof id !== 'string' || typeof e !== 'string' || e.length > 16) return;
+  const db = await openMdb(); if (!db) return;
+  const m = await idbReq(db.transaction(MSG_STORE).objectStore(MSG_STORE).get(id)); if (!m || m.peer !== peer) return;
+  m.rx = { ...(m.rx || {}), peer: e }; await dbPut(m);
+  if (openPeer === peer) renderConv();
+  if (e && m.dir === 'out' && (document.hidden || openPeer !== peer)) callToast(peerInfo(peer).name + ' reacted ' + e);
+}
 // ---- Messages: the server keeps a message only until this device has downloaded it; the permanent copy is local (IndexedDB) ----
 let mdb = null, mdbUser = null, threads = new Map(), openPeer = null, hmSyncing = false;
 const MSG_STORE = 'msgs';
@@ -1848,6 +1973,7 @@ async function ingest(list) {
   const ackIds = [], fresh = [];
   for (const x of list) {
     const o = attParse(x.body), m = { id: x.id, peer: x.from.id, dir: 'in', body: x.body, ts: x.ts, read: 0, status: 'recv', pname: x.from.alias || x.from.username };
+    if (o && o.k === 'rx') { ackIds.push(x.id); await applyRx(x.from.id, o.t, o.e); continue; } // a reaction to one of our messages, not a message
     if (o && o.k === 'get') { ackIds.push(x.id); xfServe(x.from.id, o, x.ts).catch(() => {}); continue; } // a transfer request, not a chat message
     if (o && o.k === 'att') { const a = cleanAtt(o); if (!a) { ackIds.push(x.id); continue; } m.att = a; m.body = attLabel(a); m.have = 0; }
     else if (o) { ackIds.push(x.id); continue; }
@@ -2244,12 +2370,14 @@ async function renderConv() {
     const gp = prev && sameDay(prev.ts, m.ts) && prev.dir === m.dir && m.ts - prev.ts < GAP, gn = next && sameDay(next.ts, m.ts) && next.dir === m.dir && next.ts - m.ts < GAP;
     const b = el('div', 'bub' + (m.dir === 'out' ? ' out' : '') + (m.status === 'failed' ? ' failed' : '') + (gp ? ' gp' : '') + (gn ? ' gn' : ''));
     if (m.att) { b.classList.add('att'); b.append(attNode(m)); } else linkify(b, m.body);
+    makeReactable(b, m.dir === 'out', (e) => reactMsg(m, e), () => (m.rx && m.rx.me) || '');
     if (!gn || m.status === 'failed' || m.status === 'sending') {
       const meta = el('div', 'meta');
       meta.textContent = new Date(m.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + (m.dir === 'out' ? (m.status === 'sent' ? ' \u2713' : m.status === 'failed' ? ' \u00b7 Not sent. Tap to retry' : ' \u00b7 Sending\u2026') : '');
       if (m.status === 'failed') { meta.classList.add('err'); meta.onclick = () => { m.status = 'sending'; dbPut(m).then(() => { renderConv(); deliverOut(m); }); }; }
       b.append(meta);
     }
+    { const rc = rxChips(m.rx, (e) => reactMsg(m, e)); if (rc) b.append(rc); }
     log.append(b);
   });
   if (stick) log.scrollTop = log.scrollHeight;
@@ -2337,6 +2465,7 @@ $('hmInput').addEventListener('paste', (e) => { const fs = [...((e.clipboardData
   conv.addEventListener('dragleave', () => { depth = Math.max(0, depth - 1); if (!depth) conv.classList.remove('drop'); });
   conv.addEventListener('drop', (e) => { if (!has(e)) return; e.preventDefault(); depth = 0; conv.classList.remove('drop'); if (openPeer) sendFiles(openPeer, [...e.dataTransfer.files]); }); }
 $('hmInput').addEventListener('input', fitInput);
+$('hmEmo').onclick = (e) => { e.stopPropagation(); openEmoji($('hmEmo'), (em) => insertAt($('hmInput'), em)); };
 $('hmInput').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !touchUi()) { e.preventDefault(); $('hmForm').requestSubmit(); } });
 $('hmForm').onsubmit = (e) => { e.preventDefault(); const v = $('hmInput').value; if (!v.trim() || !openPeer) return; $('hmInput').value = ''; drafts.delete(openPeer); fitInput(); sendMsg(openPeer, v); $('hmInput').focus(); };
 document.addEventListener('visibilitychange', () => { if (!document.hidden && acct()) { syncMsgs(); if (openPeer) markRead(openPeer); } });
