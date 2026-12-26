@@ -88,6 +88,12 @@ final class WebModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
     func webView(_ w: WKWebView, didFail n: WKNavigation!, withError e: Error) { error = e.localizedDescription }
     func webView(_ w: WKWebView, didFinish n: WKNavigation!) { error = nil }
 
+    /// Links in chat messages open in a new tab (target=_blank); WKWebView ignores those unless we hand them to the system.
+    func webView(_ w: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if let u = action.request.url, u.scheme == "https" || u.scheme == "http" { UIApplication.shared.open(u) }
+        return nil
+    }
+
     func webView(_ w: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         guard let u = action.request.url else { return decisionHandler(.cancel) }
         let isWeb = u.scheme == "https" || u.scheme == "http"

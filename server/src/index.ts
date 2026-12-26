@@ -190,7 +190,9 @@ const STATS_FIN_MIN_MS = 1_000; // final per-connection reports: just a flood gu
 const STATS_MIN_MS = 5_000; // clients report every 30s; drop anything faster (flood guard)
 
 export class Room extends DurableObject<Env> {
-  private reg() {
+  // Rooms named "xf-..." are one-off file transfers between two chat clients: keep them out of the call statistics
+  private reg(room = "") {
+    if (room.startsWith("xf-")) return new Proxy({}, { get: () => async () => {} }) as unknown as DurableObjectStub<Registry>;
     return this.env.REGISTRY.get(this.env.REGISTRY.idFromName("main"));
   }
 
@@ -239,7 +241,7 @@ export class Room extends DurableObject<Env> {
     for (const p of others) send(p, JSON.stringify({ type: "peer-joined", id }));
 
     this.notify(
-      this.reg().peerJoined(room, id, prev, now, {
+      this.reg(room).peerJoined(room, id, prev, now, {
         ua: (req.headers.get("user-agent") ?? "").slice(0, 120),
         cc: typeof req.cf?.country === "string" ? req.cf.country : undefined,
         v: (u.searchParams.get("v") ?? "").replace(/[^\w.-]/g, "").slice(0, 16) || undefined, // page version
@@ -266,14 +268,14 @@ export class Room extends DurableObject<Env> {
     if (msg.type === "stats") {
       if (now - (st ?? 0) >= (msg.fin === 1 ? STATS_FIN_MIN_MS : STATS_MIN_MS)) { // fin: a connection's last report carries its final bytes, so it gets a shorter limit
         st = now;
-        this.notify(this.reg().stats(room, from, msg));
+        this.notify(this.reg(room).stats(room, from, msg));
       } else {
-        this.notify(this.reg().statsDropped(room));
+        this.notify(this.reg(room).statsDropped(room));
       }
     } else if (msg.type === "hangup") {
-      this.notify(this.reg().hangup(room, from, now));
+      this.notify(this.reg(room).hangup(room, from, now));
     } else if (msg.type === "media-event") {
-      this.notify(this.reg().mediaEvent(room, from, String(msg.kind ?? ""), String(msg.reason ?? "")));
+      this.notify(this.reg(room).mediaEvent(room, from, String(msg.kind ?? ""), String(msg.reason ?? "")));
     }
     ws.serializeAttachment({ id: from, room, seen: now, st } satisfies Attachment);
     if (msg.type === "stats" || msg.type === "media-event") return;
@@ -298,7 +300,7 @@ export class Room extends DurableObject<Env> {
     const att = ws.deserializeAttachment() as Attachment | null;
     const id = att?.id ?? "unknown";
     for (const p of this.peers(ws)) send(p, JSON.stringify({ type: "peer-left", id }));
-    this.notify(this.reg().peerLeft(att?.room ?? "", id, code, reason, Date.now()));
+    this.notify(this.reg(att?.room ?? "").peerLeft(att?.room ?? "", id, code, reason, Date.now()));
   }
 
   // Sockets still open (closing/closed ones can linger in getWebSockets)

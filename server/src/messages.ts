@@ -16,6 +16,18 @@ export type MsgCtx = {
 const ID_RE = /^[\w-]{8,64}$/;
 const USER_RE = /^[0-9A-HJKMNP-TV-Z]{10}$/;
 const MAX_BODY = 2000;
+// Attachments never touch the server: a chat message carries only a small JSON descriptor after this marker
+// (the file itself moves device to device over WebRTC). {"k":"att"} = a file was sent, {"k":"get"} = the
+// recipient asks the sender to start the transfer. Clients decode them; the server only shapes the push text.
+const ATT_PREFIX = "\u2060AC1";
+function pushText(text: string): string | null {
+  if (!text.startsWith(ATT_PREFIX)) return text.slice(0, 200);
+  try {
+    const d = JSON.parse(text.slice(ATT_PREFIX.length));
+    if (d.k === "att") return ("\u{1F4CE} " + String(d.n || "Attachment")).slice(0, 120);
+  } catch {}
+  return null; // transfer requests are not shown to the user
+}
 const MAX_PENDING = 500; // per recipient: protects the free tier from a flood to an offline user
 
 export async function messagesApi(req: Request, env: Env, url: URL, c: MsgCtx): Promise<Response> {
@@ -41,8 +53,9 @@ export async function messagesApi(req: Request, env: Env, url: URL, c: MsgCtx): 
     const from = { id: me.userId, username: me.username, alias: known?.alias ?? null };
     const n = await env.INBOX.get(env.INBOX.idFromName(to)).deliver({ type: "msg", id, from, body: text, ts, inContacts: !!known });
     // phones whose app is closed or suspended get a push (Android FCM; iOS needs APNs, see docs)
-    const pushed = n > 0 ? 0 : await sendFcm(env, await c.pushTargets(to), {
-      type: "msg", id, fromId: me.userId, fromName: me.username, alias: known?.alias ?? "", body: text.slice(0, 200), ts: String(ts),
+    const shown = pushText(text);
+    const pushed = n > 0 || shown === null ? 0 : await sendFcm(env, await c.pushTargets(to), {
+      type: "msg", id, fromId: me.userId, fromName: me.username, alias: known?.alias ?? "", body: shown, ts: String(ts),
     });
     return json({ ok: true, ts, delivered: n > 0, pushed });
   }

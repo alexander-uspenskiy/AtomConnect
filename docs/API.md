@@ -59,6 +59,17 @@ Two ways to talk:
 | `GET /messages` | yes | | `{ messages: [{ id, from:{id,username,alias}, body, ts, inContacts }] }`, up to 200 pending for this user, oldest first. |
 | `POST /messages/ack` | yes | `{ ids: [...] }` | `{ ok, deleted }`. **Deletes the server copy.** Clients must store messages in their local database first, then ack. Unacked rows are purged after 30 days. |
 
+### Attachments (photos and files): device to device, never stored on Cloudflare
+
+Messages stay text-only on the server. A file is announced with an ordinary `POST /messages` whose `body` is the marker `\u2060AC1` (word joiner + `AC1`) followed by JSON, and the bytes travel over a WebRTC data channel:
+
+| `k` | Body JSON | Meaning |
+|---|---|---|
+| `att` | `{k:"att", f, n, s, t, w?, h?, th?}` | A file was sent. `f` file id (8-40 chars `[\w-]`), `n` name, `s` size (max 50 MB), `t` mime, `w`/`h` pixels and `th` a 28 px JPEG as base64 (<= 1000 chars) for images. Stored and shown as a message; the server only turns it into the push text "📎 name". |
+| `get` | `{k:"get", f, r}` | The recipient asks the sender for file `f`; `r` is a fresh room id `xf-` + 16 chars `[a-z0-9]`. Never stored in the chat, never pushed; both ends ack it like any message. |
+
+Flow: the sender keeps the file in its local database (IndexedDB). The recipient joins the room `r` on `/ws` (rooms starting `xf-` are excluded from call statistics), then sends the `get` message. The sender checks that `f` is a file it sent to that user and that the request is under 10 minutes old, joins the room, and the two negotiate a data channel the same way as a call (the first one in the room offers). The sender sends `{k:"hdr", s}`, then 16 KiB binary chunks, then `{k:"end"}`; the receiver answers `{k:"ok"}` (or `{k:"no"}` to abort), stores the blob locally and both leave. The sender can answer `{k:"err", m}` instead. This only works while the sender is online (its app open), which is the price for keeping files off the server. Live photos up to 10 MB are requested automatically; everything else on a tap.
+
 Admin API (`/admin/api/*`, bearer `ADMIN_TOKEN`) is for the dashboard only.
 
 ## WebSockets
