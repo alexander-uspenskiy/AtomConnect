@@ -24,7 +24,7 @@ Two ways to talk:
 
 - Username: 3-20 chars `[A-Za-z0-9_.-]`, starts alphanumeric, unique case-insensitively, immutable. Some names are reserved (admin, root, ...).
 - User ID: random 10 chars of Crockford base32 (`0123456789ABCDEFGHJKMNPQRSTVWXYZ`), shown as `ABCDE-FGHJK`. Stable public identity; contacts and calls address users by ID.
-- Device ID: random 16-byte hex string the client generates once per install and keeps (`did`). Sent at signup/login. Platform is `web`, `android` or `ios`.
+- Device ID: random 16-byte hex string the client generates once per install and keeps (`did`). Sent at signup/login. Platform is `web`, `android`, `ios`, `windows` or `macos`.
 - **The password never reaches the server.** The client computes
   `authKey = hex( PBKDF2-HMAC-SHA256( password, salt = "atomconnect:v1:" + lowercase(username), iterations = 600000, 256 bits ) )`
   and sends `authKey` (64 hex chars). The server stores `SHA-256(authKey + salt)` with a random per-user salt. (Reason: Workers Free has about 10 ms CPU per request, too little for a server-side password hash.) A native client must derive the key the same way (iOS: `CCKeyDerivationPBKDF` with `kCCPRFHmacAlgSHA256`).
@@ -33,7 +33,7 @@ Two ways to talk:
 
 ## HTTP endpoints
 
-`device` = `{ "id": "<8-64 chars [\w-]>", "platform": "web|android|ios", "name": "<=40 chars" }`.
+`device` = `{ "id": "<8-64 chars [\w-]>", "platform": "web|android|ios|windows|macos", "name": "<=40 chars" }`.
 
 | Method and path | Auth | Body | Result |
 |---|---|---|---|
@@ -82,6 +82,7 @@ Admin API (`/admin/api/*`, bearer `ADMIN_TOKEN`) is for the dashboard only.
   - `{ type:"call-cancel", room, from }`: the caller gave up.
   - `{ type:"call-decline", room, from, reason? }`: callee declined (`reason:"busy"` if already in a call).
   - `{ type:"call-accept", room, from }`: callee accepted (caller stops its no-answer timer).
+  - `{ type:"call-handled", room, action:"accept"|"decline" }`: sent to the callee's own sockets when one of their devices answered or declined (not for an automatic busy decline); other open apps stop ringing.
 - Reconnect with backoff (1 s doubling to 30 s). After 3 failures call `GET /me` once: a 401 means the session ended, so sign out locally.
 
 ### Room signaling: `wss://<signaling>/ws?room=<room>&prev=<oldPeerId>&v=<clientVersion>`

@@ -62,7 +62,7 @@ type Device = { id: string; name: string; platform: string };
 function readDevice(v: unknown): Device | null {
   const d = v as Partial<Device> | undefined;
   if (!d || typeof d.id !== "string" || !DEVICE_RE.test(d.id)) return null;
-  const platform = ["web", "android", "ios"].includes(String(d.platform)) ? String(d.platform) : "web";
+  const platform = ["web", "android", "ios", "windows", "macos"].includes(String(d.platform)) ? String(d.platform) : "web";
   return { id: d.id, platform, name: String(d.name || platform).replace(/[\u0000-\u001f]/g, "").slice(0, 40) };
 }
 
@@ -304,6 +304,8 @@ export async function authApi(req: Request, env: Env, url: URL): Promise<Respons
     const n = await env.INBOX.get(env.INBOX.idFromName(to)).deliver({
       type: "call-" + action, room, from: { id: me.userId, username: me.username }, reason: action === "decline" ? String(b.reason || "").slice(0, 20) : undefined,
     });
+    // the callee answered or declined on one device: stop the ring on their other open apps (desktop, web tabs)
+    if (action === "accept" || (action === "decline" && b.reason !== "busy")) await env.INBOX.get(env.INBOX.idFromName(me.userId)).deliver({ type: "call-handled", room, action });
     // caller gave up: stop the ringing notification on phones whose app is closed
     const pushed = action === "cancel" ? await sendFcm(env, await pushTargets(env, to), { type: "call-cancel", room, fromId: me.userId }) : 0;
     return json({ delivered: n > 0 || pushed > 0 });

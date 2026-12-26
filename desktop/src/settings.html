@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Server settings</title>
+<style>
+  :root{color-scheme:light dark} body{margin:0;padding:20px;font:14px/1.4 system-ui,sans-serif;background:#f5f6f8;color:#14171c}
+  @media (prefers-color-scheme:dark){body{background:#14171e;color:#e8ebf0}input{background:#0b0d11;color:inherit}}
+  label{display:block;margin:12px 0 4px;font-weight:600} input{width:100%;box-sizing:border-box;padding:8px;border:1px solid #8886;border-radius:8px;font:inherit}
+  small{color:#8a93a3} #e{color:#d33;min-height:1.4em;margin-top:8px}
+  .row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px} button{font:inherit;padding:8px 18px;border-radius:999px;border:1px solid #8886;background:none;color:inherit;cursor:pointer} button.p{background:#0f9484;border-color:#0f9484;color:#fff}
+</style></head><body>
+  <label for="u">Web client URL</label><input id="u" autocomplete="off" spellcheck="false">
+  <label for="h">Signaling host <small>(optional, empty = client default)</small></label><input id="h" autocomplete="off" spellcheck="false">
+  <div id="e"></div>
+  <div class="row"><button id="reset">Reset to default</button><button id="save" class="p">Save</button></div>
+<script>
+  const $ = (i) => document.getElementById(i);
+  AtomDesktop.getSettings().then((s) => { if (s) { $('u').value = s.url; $('h').value = s.host; } });
+  $('save').onclick = async () => { $('e').textContent = await AtomDesktop.saveSettings($('u').value, $('h').value) || ''; };
+  $('reset').onclick = async () => { const s = await AtomDesktop.resetSettings(); if (s) { $('u').value = s.url; $('h').value = ''; $('e').textContent = ''; } };
+</script></body></html>

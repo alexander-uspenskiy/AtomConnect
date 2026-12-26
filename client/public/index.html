@@ -703,7 +703,7 @@
 const $ = (id) => document.getElementById(id);
 // Version: bump on each release. Deployed copy also served as /version.json
 // ({"version": "..."}) so open tabs can detect a newer deploy.
-const VERSION = '0.12.5';
+const VERSION = '0.12.6';
 const BUILD = '2026-12-15';
 $('ver').textContent = ' v' + VERSION;
 $('ver').title = `build ${BUILD}`;
@@ -1255,7 +1255,7 @@ $('waitInvite').onclick = () => $('linkBtn').click();
 $('remote').addEventListener('playing', () => $('stage').classList.add('live'));
 function setUi(inCall) {
   if (!inCall) $('stage').classList.remove('live'); else updateWait($('status').textContent);
-  try { window.AtomAndroid && window.AtomAndroid.callState && window.AtomAndroid.callState(!!inCall); } catch (_e) {} // Android app: foreground service while in a call
+  try { window.AtomAndroid && window.AtomAndroid.callState && window.AtomAndroid.callState(!!inCall); } catch (_e) {} try { window.AtomDesktop && AtomDesktop.post({ type: 'callState', inCall: !!inCall }); } catch (_e) {} // Android app: foreground service while in a call
   $('join').disabled = inCall; $('room').disabled = inCall; $('leave').disabled = !inCall; $('stage').classList.toggle('incall', inCall); document.body.classList.toggle('incall', inCall); if (!inCall) exitFs();
   if (!inCall) { $('mute').classList.remove('off'); $('cam').classList.remove('off'); setChat(false); $('chatBtn').classList.remove('has-new'); }
   wake();
@@ -1498,12 +1498,13 @@ window.__acReady = true;
 const ACCT_KEY = 'acct';
 const acct = () => { try { return JSON.parse(store.get(ACCT_KEY) || 'null'); } catch (_e) { return null; } };
 // Android app: hand the session to native code so calls can be answered and pushed to this phone while the page is not running
-const tellNative = (a) => { try { if (window.AtomAndroid && window.AtomAndroid.setAccount) window.AtomAndroid.setAccount(a ? JSON.stringify({ token: a.token, userId: a.userId, username: a.username, server: SERVER }) : ''); } catch (_e) {} };
+const tellNative = (a) => { try { if (window.AtomDesktop) window.AtomDesktop.post({ type: 'account', signedIn: !!a, username: a ? a.username : '' }); } catch (_e) {} try { if (window.AtomAndroid && window.AtomAndroid.setAccount) window.AtomAndroid.setAccount(a ? JSON.stringify({ token: a.token, userId: a.userId, username: a.username, server: SERVER }) : ''); } catch (_e) {} };
 const setAcct = (a) => { if (a) store.set(ACCT_KEY, JSON.stringify(a)); else { try { localStorage.removeItem(ACCT_KEY); } catch (_e) {} } tellNative(a); };
 const deviceInfo = () => {
   let id = store.get('did');
   if (!id) { id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join(''); store.set('did', id); }
-  const app = /AtomConnectAndroid/.test(navigator.userAgent);
+  const app = /AtomConnectAndroid/.test(navigator.userAgent), desk = /AtomConnectDesktop\/[\d.]+ \((windows|macos)\)/.exec(navigator.userAgent);
+  if (desk) return { id, platform: desk[1], name: desk[1] === 'windows' ? 'Windows app' : 'Mac app' };
   return { id, platform: app ? 'android' : 'web', name: app ? 'Android app' : 'Web browser (' + (navigator.userAgentData?.platform || navigator.platform || 'unknown') + ')' };
 };
 const fmtId = (id) => id.slice(0, 5) + '-' + id.slice(5);
@@ -1718,7 +1719,7 @@ function startRing() {
   try { navigator.vibrate && navigator.vibrate([400, 200, 400, 200, 400]); } catch (_e) {}
 }
 function stopRing() { clearInterval(ringTimer); ringTimer = null; try { ringCtx && ringCtx.close(); } catch (_e) {} ringCtx = null; try { navigator.vibrate && navigator.vibrate(0); } catch (_e) {} }
-function hideIncoming() { if (incoming) clearTimeout(incoming.timer); incoming = null; stopRing(); $('incoming').classList.remove('show'); }
+function hideIncoming() { if (incoming) { clearTimeout(incoming.timer); try { window.AtomDesktop && AtomDesktop.post({ type: 'incoming-end' }); } catch (_e) {} } incoming = null; stopRing(); $('incoming').classList.remove('show'); }
 const answer = (to, room, action, reason) => authed('/call/answer', { body: { to, room, action, reason } }).catch(() => {});
 
 function onInboxMsg(m) {
@@ -1729,8 +1730,11 @@ function onInboxMsg(m) {
     $('incSub').textContent = (m.from.alias ? m.from.username + ' \u00b7 ' : '') + (m.inContacts ? '' : 'not in your contacts');
     incoming = { room: m.room, from: m.from, name, timer: setTimeout(() => { if (incoming && incoming.room === m.room) { hideIncoming(); callToast('Missed call from ' + name); } }, 45000) };
     $('incoming').classList.add('show'); startRing();
+    try { window.AtomDesktop && AtomDesktop.post({ type: 'incoming', name, room: m.room }); } catch (_e) {}
   } else if (m.type === 'call-cancel') {
     if (incoming && incoming.room === m.room) { const n = incoming.name; hideIncoming(); callToast('Missed call from ' + n); }
+  } else if (m.type === 'call-handled') {
+    if (incoming && incoming.room === m.room) { hideIncoming(); callToast(m.action === 'accept' ? 'Call answered on another device' : 'Call declined on another device'); }
   } else if (m.type === 'call-decline') {
     if (outgoing && outgoing.room === m.room) { const n = outgoing.name; endOutgoing(); if (stream) leave(); callToast(m.reason === 'busy' ? n + ' is busy' : n + ' declined the call'); }
   } else if (m.type === 'msg') {
@@ -1820,6 +1824,7 @@ function msgTime(ts) {
 }
 // native bridges: iOS (WKScriptMessageHandler "atom") and Android (AtomAndroid JavascriptInterface)
 function nativePost(msg) {
+  try { if (window.AtomDesktop) { window.AtomDesktop.post(msg); return true; } } catch (_e) {}
   try { if (window.webkit && webkit.messageHandlers && webkit.messageHandlers.atom) { webkit.messageHandlers.atom.postMessage(msg); return true; } } catch (_e) {}
   try { if (window.AtomAndroid) { if (msg.type === 'badge' && AtomAndroid.setBadge) { AtomAndroid.setBadge(msg.count); return true; } if (msg.type === 'notify' && AtomAndroid.notify) { AtomAndroid.notify(msg.title, msg.body, msg.peer); return true; } } } catch (_e) {}
   return false;
