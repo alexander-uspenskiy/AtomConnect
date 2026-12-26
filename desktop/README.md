@@ -32,7 +32,7 @@ Ship an update: bump `version` in `desktop/package.json`, push a tag `desktop-vX
 **Windows: free, via SignPath Foundation (for open-source projects).** CI is already wired (`sign-win` job in `.github/workflows/desktop.yml`, `.signpath/artifact-configuration.xml`); it stays off until the project is approved:
 
 1. The repo needs an OSI-approved license file (`LICENSE`), a public repository, and the "Code signing policy" section below in this README.
-2. Apply at https://signpath.org/foundation/apply (project name AtomConnect, repo URL, you as maintainer and approver). Approval takes a few days.
+2. Apply at https://signpath.org/apply (project name AtomConnect, repo URL, you as maintainer and approver). Approval takes a few days.
 3. After approval, in SignPath create the project with slug `atomconnect`, the artifact configuration from `.signpath/artifact-configuration.xml`, and two signing policies: `test-signing` and `release-signing` (the release one with a manual approval by you).
 4. In the GitHub repo settings add the **variables** `SIGNPATH_ORGANIZATION_ID`, `SIGNPATH_PROJECT_SLUG`, and the **secret** `SIGNPATH_API_TOKEN` (a SignPath CI user token). Install the SignPath GitHub app/trusted build system as SignPath instructs.
 5. Push a `desktop-v*` tag. CI builds, SignPath signs `AtomConnect-Setup.exe` (publisher shows as "SignPath Foundation"), `scripts/fix-update-metadata.js` recomputes the hash in `latest.yml` so auto-update still verifies, and the signed installer is published. Signed updates are full downloads (the blockmap for differential updates is dropped).
