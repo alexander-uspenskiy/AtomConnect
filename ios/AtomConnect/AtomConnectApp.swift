@@ -8,7 +8,7 @@ struct AtomConnectApp: App {
     var body: some Scene {
         WindowGroup {
             ZStack {
-                WebView(model: model).ignoresSafeArea()
+                WebView(model: model).ignoresSafeArea(.container, edges: .all)
                 if let err = model.error {
                     VStack(spacing: 16) {
                         Text("Can't reach the server").font(.headline)

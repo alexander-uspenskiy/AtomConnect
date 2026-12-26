@@ -1,10 +1,11 @@
 import SwiftUI
 import WebKit
 import AVFoundation
+import UserNotifications
 
 struct SharedFile: Identifiable { let id = UUID(); let url: URL }
 
-final class WebModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
+final class WebModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, UNUserNotificationCenterDelegate {
     @Published var error: String?
     @Published var showSettings = false
     @Published var shareFile: SharedFile?
@@ -25,19 +26,10 @@ final class WebModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
     """
 
 
-    /// iPhone layout tweaks injected into the hosted client (no web deploy needed): one-row header, call bar that fits, no screen share.
+    /// iPhone layout tweaks injected into the hosted client (no web deploy needed): no screen share (header and call bar come from the web client).
     private static let iosCSS = """
     @media (max-width:800px) {
-      header { flex-wrap:nowrap !important; gap:6px !important; padding:8px 10px !important; }
-      header h1 { display:none !important; }
-      #room { flex:1 1 0 !important; min-width:0 !important; font-size:16px !important; padding:0 14px !important; height:40px !important; box-sizing:border-box !important; }
-      #join { flex:none !important; padding:0 16px !important; height:40px !important; min-height:0 !important; }
-      #linkBtn, #ctBtn, #idBtn, #theme { flex:none !important; width:40px !important; height:40px !important; min-height:0 !important; min-width:0 !important; padding:0 !important; box-sizing:border-box !important; justify-content:center; border-radius:50% !important; }
-      #linkBtn .tl, #ctBtn .tl, #idBtn .tl, #theme .tl { display:none !important; }
       #screen { display:none !important; }
-      .controls { gap:6px !important; padding:8px 10px !important; flex-wrap:nowrap !important; }
-      .rbtn { width:42px !important; height:42px !important; }
-      .rbtn.leave { width:56px !important; }
       body { overscroll-behavior:none; }
     }
     """
@@ -55,6 +47,7 @@ final class WebModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
         web = WKWebView(frame: .zero, configuration: cfg)
         super.init()
         cfg.userContentController.add(self, name: "save")
+        cfg.userContentController.add(self, name: "atom")
         cfg.userContentController.addUserScript(WKUserScript(source: Self.cssScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         cfg.userContentController.addUserScript(WKUserScript(source: Self.downloadHook, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         web.navigationDelegate = self
@@ -65,6 +58,8 @@ final class WebModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
         if #available(iOS 16.4, *) { web.isInspectable = true }
         try? AVAudioSession.sharedInstance().setCategory(.playAndRecord, mode: .videoChat, options: [.defaultToSpeaker, .allowBluetooth])
         try? AVAudioSession.sharedInstance().setActive(true)
+        UNUserNotificationCenter.current().delegate = self
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound]) { _, _ in }
         load()
     }
 
@@ -102,6 +97,7 @@ final class WebModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
 
     // MARK: file save
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
+        if m.name == "atom", let b = m.body as? [String: Any] { return handleAtom(b) }
         guard let b = m.body as? [String: Any], let data = Data(base64Encoded: (b["data"] as? String) ?? "") else { return }
         var name = ((b["name"] as? String) ?? "file").components(separatedBy: CharacterSet(charactersIn: "/\\:")).last ?? "file"
         name = name.trimmingCharacters(in: .whitespaces); if name.isEmpty || name.hasPrefix(".") { name = "file" }
@@ -114,4 +110,39 @@ struct WebView: UIViewRepresentable {
     let model: WebModel
     func makeUIView(context: Context) -> WKWebView { model.web }
     func updateUIView(_ v: WKWebView, context: Context) {}
+}
+
+// MARK: messages: badge + local notifications (the web client posts these through window.webkit.messageHandlers.atom)
+extension WebModel {
+    func handleAtom(_ b: [String: Any]) {
+        switch b["type"] as? String {
+        case "badge":
+            let n = (b["count"] as? Int) ?? 0
+            DispatchQueue.main.async {
+                if #available(iOS 16.0, *) { UNUserNotificationCenter.current().setBadgeCount(n) { _ in } }
+                else { UIApplication.shared.applicationIconBadgeNumber = n }
+            }
+        case "notify":
+            let c = UNMutableNotificationContent()
+            c.title = (b["title"] as? String) ?? "AtomConnect"
+            c.body = (b["body"] as? String) ?? ""
+            c.sound = .default
+            c.userInfo = ["peer": (b["peer"] as? String) ?? ""]
+            c.threadIdentifier = (b["peer"] as? String) ?? ""
+            UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: c, trigger: nil))
+        default: break
+        }
+    }
+
+    /// Tapping a notification opens that chat.
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive r: UNNotificationResponse, withCompletionHandler done: @escaping () -> Void) {
+        if let peer = r.notification.request.content.userInfo["peer"] as? String, peer.range(of: "^[0-9A-Za-z]{10}$", options: .regularExpression) != nil {
+            web.evaluateJavaScript("window.atomOpenChat && window.atomOpenChat('\(peer)')")
+        }
+        done()
+    }
+    /// The page already decides when to notify (only when the app is not in front), so show whatever arrives.
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent n: UNNotification, withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void) {
+        done([.banner, .sound, .badge])
+    }
 }
