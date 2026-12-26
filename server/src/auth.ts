@@ -4,6 +4,8 @@
 // Sessions are random bearer tokens stored hashed. Each device has its own session.
 
 import type { Env } from "./index";
+import { sendFcm, type PushTarget } from "./push";
+import { messagesApi } from "./messages";
 
 const CORS = {
   "access-control-allow-origin": "*",
@@ -107,6 +109,12 @@ async function checkPassword(env: Env, userId: string, authKey: unknown): Promis
   return !!u && timingEq(await sha256(authKey + u.salt), u.auth_hash);
 }
 
+async function pushTargets(env: Env, userId: string): Promise<PushTarget[]> {
+  const { results } = await env.DB.prepare("SELECT id, push_token FROM devices WHERE user_id = ?1 AND push_kind = 'fcm' AND push_token IS NOT NULL")
+    .bind(userId).all<{ id: string; push_token: string }>();
+  return results.map((r) => ({ userId, deviceId: r.id, token: r.push_token }));
+}
+
 /** Finds a user by 10-char ID (dashes/case ignored) or by username. */
 async function findUser(env: Env, q: string): Promise<{ id: string; username: string } | null> {
   q = q.trim();
@@ -201,8 +209,23 @@ export async function authApi(req: Request, env: Env, url: URL): Promise<Respons
   if (!me) return err("not signed in", 401);
 
   if (p === "/auth/logout" && m === "POST") {
-    await env.DB.prepare("DELETE FROM sessions WHERE token_hash = ?1")
-      .bind(await sha256((req.headers.get("authorization") || "").replace(/^Bearer\s+/i, ""))).run();
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM sessions WHERE token_hash = ?1").bind(await sha256((req.headers.get("authorization") || "").replace(/^Bearer\s+/i, ""))),
+      // a signed-out phone must stop ringing for this account
+      env.DB.prepare("UPDATE devices SET push_token = NULL, push_kind = NULL WHERE user_id = ?1 AND id = ?2").bind(me.userId, me.deviceId),
+    ]);
+    return json({ ok: true });
+  }
+
+  // Register this device's push token (FCM on Android, APNs VoIP on iOS) so calls can ring it when the app is closed
+  if (p === "/me/devices/push" && m === "PUT") {
+    const b = await body(), token = String(b.token || ""), kind = String(b.kind || "");
+    if (!["fcm", "apns-voip"].includes(kind) || token.length < 20 || token.length > 4096) return err("bad push token");
+    await env.DB.batch([
+      // the same phone may have been used with another account: the token belongs to the latest one only
+      env.DB.prepare("UPDATE devices SET push_token = NULL, push_kind = NULL WHERE push_token = ?1 AND NOT (user_id = ?2 AND id = ?3)").bind(token, me.userId, me.deviceId),
+      env.DB.prepare("UPDATE devices SET push_token = ?3, push_kind = ?4 WHERE user_id = ?1 AND id = ?2").bind(me.userId, me.deviceId, token, kind),
+    ]);
     return json({ ok: true });
   }
 
@@ -250,6 +273,11 @@ export async function authApi(req: Request, env: Env, url: URL): Promise<Respons
     return r ? json(r) : err("not found", 404);
   }
 
+  // ---- stored direct messages (see messages.ts)
+  if (p === "/messages" || p.startsWith("/messages/")) {
+    return messagesApi(req, env, url, { me, json, err, allow: (k, n, w) => allow(env, k, n, w), pushTargets: (u) => pushTargets(env, u) });
+  }
+
   // ---- direct calls (signed-in users only). Room calls elsewhere stay open to everyone.
   if (p === "/call" && m === "POST") {
     const b = await body(), room = String(b.room || ""), to = String(b.to || "").toUpperCase();
@@ -262,8 +290,12 @@ export async function authApi(req: Request, env: Env, url: URL): Promise<Respons
     const n = await env.INBOX.get(env.INBOX.idFromName(to)).deliver({
       type: "call", room, from: { id: me.userId, username: me.username, alias: known?.alias ?? null }, inContacts: !!known, ts: Date.now(),
     });
-    // n = number of the callee's open apps that were rung. 0 = offline (push notifications are not set up yet)
-    return json({ delivered: n > 0, devices: n });
+    // Push to the callee's phones too: an app in the background can have a socket that nobody sees. The Android app
+    // ignores the push when it is on screen (the socket already rang). n = open apps rung, pushed = FCM messages accepted.
+    const pushed = await sendFcm(env, await pushTargets(env, to), {
+      type: "call", room, fromId: me.userId, fromName: me.username, alias: known?.alias ?? "", inContacts: known ? "1" : "0",
+    });
+    return json({ delivered: n > 0 || pushed > 0, devices: n, pushed });
   }
   if (p === "/call/answer" && m === "POST") {
     const b = await body(), room = String(b.room || ""), to = String(b.to || "").toUpperCase(), action = String(b.action || "");
@@ -272,7 +304,9 @@ export async function authApi(req: Request, env: Env, url: URL): Promise<Respons
     const n = await env.INBOX.get(env.INBOX.idFromName(to)).deliver({
       type: "call-" + action, room, from: { id: me.userId, username: me.username }, reason: action === "decline" ? String(b.reason || "").slice(0, 20) : undefined,
     });
-    return json({ delivered: n > 0 });
+    // caller gave up: stop the ringing notification on phones whose app is closed
+    const pushed = action === "cancel" ? await sendFcm(env, await pushTargets(env, to), { type: "call-cancel", room, fromId: me.userId }) : 0;
+    return json({ delivered: n > 0 || pushed > 0 });
   }
 
   // ---- contact book (signed-in users only; a contact must be an existing account)
@@ -323,5 +357,6 @@ export async function cleanup(env: Env) {
     env.DB.prepare("DELETE FROM sessions WHERE expires_at < ?1").bind(t),
     env.DB.prepare("DELETE FROM attempts WHERE t < ?1").bind(t - 86400),
     env.DB.prepare("DELETE FROM devices WHERE last_seen < ?1").bind(t - 90 * 86400),
+    env.DB.prepare("DELETE FROM messages WHERE ts < ?1").bind((t - 30 * 86400) * 1000),
   ]);
 }

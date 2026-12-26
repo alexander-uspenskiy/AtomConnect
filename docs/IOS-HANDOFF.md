@@ -65,8 +65,8 @@ Flow (see `docs/CALLS-PROPOSAL.md` section 3 and the call sequence in `docs/API.
 callee's iOS devices (and an FCM message for Android devices, designed the same way) and still returns `delivered:true` if any push was accepted.
 
 **Server work (Worker, `server/src/`):**
-1. Migration `0003`: `ALTER TABLE devices ADD COLUMN push_kind TEXT;` (`apns-voip` | `fcm`). `devices.push_token` exists already.
-2. `PUT /me/devices/push { token, kind }` (authenticated; updates the row of the session's device).
+1. **Done:** migration `0003` (`devices.push_kind`), `PUT /me/devices/push { token, kind }` (accepts `fcm` and `apns-voip`), and the FCM sender in `server/src/push.ts` (`sendFcm`) with its call sites in `POST /call` and `POST /call/answer` (cancel) in `server/src/auth.ts`. Add the APNs sender next to `sendFcm` and call it from the same places (`pushTargets` currently selects only `push_kind='fcm'`; extend it).
+2. (see 1)
 3. In `POST /call`: if the inbox delivered to 0 sockets, load the callee's devices with a push token and send. Payload: `{ room, from:{id,username,alias}, callId }`. Keep the rate limit.
 4. APNs sender: HTTP/2 `POST https://api.push.apple.com/3/device/<token>` (`api.sandbox.push.apple.com` for Xcode-installed debug builds), headers `apns-push-type: voip`, `apns-topic: <bundle>.voip`, `apns-priority: 10`, `apns-expiration: 0`, `authorization: bearer <JWT>`. The JWT is ES256, claims `iss` = Team ID, `iat` = now, header `kid` = Key ID; sign it with WebCrypto in the Worker (reuse it for up to ~50 minutes). Secrets: `wrangler secret put APNS_KEY` (the `.p8` contents), `APNS_KEY_ID`, `APNS_TEAM_ID`; var `APNS_TOPIC`, `APNS_SANDBOX`. **Verify early** that a Worker's `fetch` reaches APNs over HTTP/2 (it should; if not, use a tiny relay).
 5. Drop tokens APNs reports as `410 Unregistered`.

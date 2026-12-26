@@ -33,6 +33,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var prefs: Prefs
     private var pendingWebPermission: PermissionRequest? = null
     private var fileCallback: ValueCallback<Array<Uri>>? = null
+    private var pageLoaded = false
+    private var pendingJoin: String? = null
+    private var pendingChat: String? = null
 
     private val permLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         val req = pendingWebPermission ?: return@registerForActivityResult
@@ -101,7 +104,12 @@ class MainActivity : AppCompatActivity() {
             override fun onReceivedHttpError(v: WebView, r: WebResourceRequest, e: WebResourceResponse) {
                 if (r.isForMainFrame) showError("Server answered HTTP ${e.statusCode} for ${prefs.clientUrl}")
             }
-            override fun onPageFinished(v: WebView, url: String) { v.evaluateJavascript(DOWNLOAD_HOOK, null) }
+            override fun onPageFinished(v: WebView, url: String) {
+                v.evaluateJavascript(DOWNLOAD_HOOK, null)
+                pageLoaded = true
+                pendingJoin?.let { pendingJoin = null; v.evaluateJavascript("window.atomJoin&&atomJoin('$it')", null) }
+                pendingChat?.let { pendingChat = null; v.postDelayed({ v.evaluateJavascript("window.atomOpenChat&&atomOpenChat('$it')", null) }, 500) }
+            }
         }
         web.webChromeClient = object : WebChromeClient() {
             override fun onPermissionRequest(req: PermissionRequest) {
@@ -133,7 +141,15 @@ class MainActivity : AppCompatActivity() {
     private fun load(i: Intent? = null) {
         errorPanel.visibility = View.GONE
         // atomconnect://join/<room> -> that room on the configured server
-        val room = i?.data?.takeIf { it.scheme == "atomconnect" }?.lastPathSegment?.takeIf { Regex("[\\w-]{1,64}").matches(it) }
+        // atomconnect://chat/<userId> -> open that conversation (from a message notification)
+        val chat = i?.data?.takeIf { it.scheme == "atomconnect" && it.host == "chat" }?.lastPathSegment?.takeIf { Regex("[0-9A-Za-z]{10}").matches(it) }
+        if (chat != null && pageLoaded) { web.evaluateJavascript("window.atomOpenChat&&atomOpenChat('$chat')", null); return }
+        pendingChat = chat
+        val room = i?.data?.takeIf { it.scheme == "atomconnect" && it.host == "join" }?.lastPathSegment?.takeIf { Regex("[\\w-]{1,64}").matches(it) }
+        val autoJoin = room != null && i?.getBooleanExtra("autojoin", false) == true // accepted call: join straight away
+        if (autoJoin && pageLoaded) { web.evaluateJavascript("window.atomJoin&&atomJoin('$room')", null); return }
+        pendingJoin = if (autoJoin) room else null
+        pageLoaded = false
         web.loadUrl(prefs.targetUrl(room))
     }
 
@@ -147,11 +163,32 @@ class MainActivity : AppCompatActivity() {
         } else stopService(svc)
     }
 
+    override fun onResume() { super.onResume(); foreground = true; PushRegistrar.sync(this) }
+    override fun onPause() { foreground = false; super.onPause() }
+
     override fun onDestroy() { stopService(Intent(this, CallService::class.java)); super.onDestroy() }
 
     /** Saves a file received over the data channel (blob: downloads do not work in WebView by themselves). */
     inner class Bridge {
         /** Called by the web client when a call starts or ends; keeps the process alive in the background while active. */
+        /** The web client reports the signed-in account (or "" on sign-out): needed to answer calls natively and to register for push. */
+        @JavascriptInterface
+        fun setAccount(json: String) {
+            runCatching { Account.set(applicationContext, json) }
+            if (json.isNotEmpty()) runOnUiThread {
+                if (Build.VERSION.SDK_INT >= 33 && !has(Manifest.permission.POST_NOTIFICATIONS)) notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                PushRegistrar.sync(applicationContext)
+            }
+        }
+
+        /** Chat message alert from the web client (it only calls this while the page is hidden or unfocused). */
+        @JavascriptInterface
+        fun notify(title: String, body: String, peer: String) { MessageNotifications.show(applicationContext, peer, title.take(60), body.take(200)) }
+
+        /** Unread total from the web client; 0 clears the message notifications. */
+        @JavascriptInterface
+        fun setBadge(count: Int) { if (count <= 0) MessageNotifications.clearAll(applicationContext) }
+
         @JavascriptInterface
         fun callState(active: Boolean) { runOnUiThread { setCallActive(active) } }
 
@@ -172,6 +209,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
+        /** True while the app is on screen: the push service skips ringing then, the web inbox socket handles it. */
+        @Volatile var foreground = false
         private const val DOWNLOAD_HOOK = """
 (function(){ if (window.__atomDl) return; window.__atomDl = 1;
 document.addEventListener('click', function(e){

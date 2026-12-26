@@ -15,6 +15,7 @@ export interface Env {
   REGISTRY: DurableObjectNamespace<Registry>;
   INBOX: DurableObjectNamespace<Inbox>; // per-user incoming-call sockets
   DB: D1Database; // accounts (see migrations/)
+  FCM_SERVICE_ACCOUNT?: string; // optional secret: Firebase service-account JSON, enables Android push for calls
   TURNSTILE_SECRET?: string; // optional secret: Cloudflare Turnstile on signup
   TURN_KEY_ID?: string; // wrangler.jsonc var: Cloudflare Realtime TURN key ID
   TURN_API_TOKEN?: string; // secret: `wrangler secret put TURN_API_TOKEN`
@@ -142,7 +143,7 @@ export default {
 
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
 
-    if (/^\/(auth|me|users|contacts|call)(\/|$)/.test(url.pathname)) {
+    if (/^\/(auth|me|users|contacts|call|messages)(\/|$)/.test(url.pathname)) {
       try { return await authApi(req, env, url); }
       catch (e) { console.error("auth error", e); return Response.json({ error: "server error" }, { status: 500, headers: CORS }); }
     }

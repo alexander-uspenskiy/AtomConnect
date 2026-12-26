@@ -32,6 +32,6 @@ While a call is active the web client calls `AtomAndroid.callState(true)` (from 
 
 ## Not done yet
 
-- Ringing when the app is closed (FCM): needs a Firebase project, `google-services.json`, an FCM sender in the Worker, and a full-screen incoming-call notification.
+- Ringing when the app is closed (FCM): code done (0.3.0), needs your Firebase project: see `docs/PUSH-SETUP.md`.
 - Not yet tested on a physical device or emulator (permissions prompts, file saving, the foreground service on Android 14+).
 - Placeholder icon, no R8 shrinking, no picture-in-picture on leaving the app.

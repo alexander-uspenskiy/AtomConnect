@@ -52,8 +52,12 @@ Two ways to talk:
 | `POST /contacts` | yes | `{ q, alias? }` | the new contact. 404 unknown user, 409 duplicate or over 500. |
 | `PUT /contacts/:id` | yes | `{ alias }` | `{ ok }` (empty alias clears it) |
 | `DELETE /contacts/:id` | yes | | `{ ok }` |
-| `POST /call` | yes | `{ to: userId, room }` | `{ delivered: bool, devices: n }`. `delivered:false` = callee has no open app (push not built yet). 10 calls per minute. |
+| `PUT /me/devices/push` | yes | `{ token, kind: "fcm"\|"apns-voip" }` | registers this device's push token (moves it off any other account). Cleared on logout. |
+| `POST /call` | yes | `{ to: userId, room }` | `{ delivered: bool, devices: n }`. `delivered` is true if an open app was rung or a push was accepted (`pushed` = FCM messages sent); false means the callee is unreachable. 10 calls per minute. |
 | `POST /call/answer` | yes | `{ to: userId, room, action: "accept"\|"decline"\|"cancel", reason? }` | `{ delivered }` |
+| `POST /messages` | yes | `{ id, to: userId, body }` | `{ ok, ts, delivered, pushed }`. Stores the message for the recipient (`id` is client-generated, 8-64 chars, makes retries idempotent; body max 2000 chars). 60 per minute; 500 pending per recipient. Live-delivered to the recipient's inbox sockets as `{type:"msg", id, from, body, ts, inContacts}`; FCM push only when no socket was open. |
+| `GET /messages` | yes | | `{ messages: [{ id, from:{id,username,alias}, body, ts, inContacts }] }`, up to 200 pending for this user, oldest first. |
+| `POST /messages/ack` | yes | `{ ids: [...] }` | `{ ok, deleted }`. **Deletes the server copy.** Clients must store messages in their local database first, then ack. Unacked rows are purged after 30 days. |
 
 Admin API (`/admin/api/*`, bearer `ADMIN_TOKEN`) is for the dashboard only.
 
@@ -82,7 +86,7 @@ Room id `^[\w-]{1,64}$`, max 2 peers. Server sends `welcome {id, peers[]}`, `pee
 
 ## Data model (D1)
 
-`users(id, username UNIQUE NOCASE, auth_hash, salt, recovery_hash, created_at)`, `devices(user_id, id, name, platform, push_token, created_at, last_seen)`, `sessions(token_hash, user_id, device_id, created_at, expires_at)`, `contacts(owner_id, contact_id, alias, created_at, updated_at)`, `attempts(k, n, t)` for rate limits. A daily cron removes expired sessions, old counters and devices unseen for 90 days.
+`users(id, username UNIQUE NOCASE, auth_hash, salt, recovery_hash, created_at)`, `devices(user_id, id, name, platform, push_token, created_at, last_seen)`, `sessions(token_hash, user_id, device_id, created_at, expires_at)`, `contacts(owner_id, contact_id, alias, created_at, updated_at)`, `messages(id, to_id, from_id, body, ts)` (store-and-forward: a row exists only until the recipient acks it), `attempts(k, n, t)` for rate limits. A daily cron removes expired sessions, old counters and devices unseen for 90 days.
 
 ## Deploying
 

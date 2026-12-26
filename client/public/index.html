@@ -267,6 +267,41 @@
   #idDlg summary { cursor:pointer; font-size:13px; margin:6px 0; }
   #idDlg .dev { display:flex; align-items:center; gap:8px; padding:6px 0; font-size:13px; border-bottom:1px solid var(--line); } #idDlg .dev span { flex:1; min-width:0; } #idDlg .dev small { color:var(--mute); display:block; }
   #idDlg hr { border:0; border-top:1px solid var(--line); margin:14px 0; }
+  /* ---- Chats home (signed in, not in a call): contact list with unread, and a conversation view ---- */
+  #hmWrap { display:none; position:absolute; inset:0; z-index:4; background:var(--bg); color:var(--fg); flex-direction:column; }
+  body.signed .stage:not(.incall) #hmWrap { display:flex; }
+  body.signed #empty { display:none; }
+  #hmList, #hmConv { display:flex; flex-direction:column; flex:1; min-height:0; }
+  #hmWrap [hidden] { display:none !important; }
+  .hmh { display:flex; align-items:center; gap:8px; padding:12px 16px 8px; flex:none; }
+  .hmh h2 { margin:0; font-size:22px; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .hmh button { border-radius:999px; padding:8px 14px; }
+  #hmRows, #hmLog { flex:1; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; }
+  .hmrow { display:flex; align-items:center; gap:12px; padding:10px 16px; cursor:pointer; border-bottom:1px solid var(--line); }
+  .hmrow:active { background:var(--surface2); }
+  .hmav { flex:none; width:46px; height:46px; border-radius:50%; background:var(--accent); color:var(--accent-fg); display:grid; place-items:center; font-weight:600; font-size:18px; text-transform:uppercase; }
+  .hmmid { flex:1; min-width:0; }
+  .hmtop { display:flex; gap:8px; align-items:baseline; }
+  .hmnm { flex:1; min-width:0; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .hmtm { flex:none; font-size:12px; color:var(--mute); }
+  .hmrow.unread .hmtm { color:var(--accent); font-weight:600; }
+  .hmbot { display:flex; gap:8px; align-items:center; margin-top:2px; }
+  .hmpv { flex:1; min-width:0; color:var(--mute); font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .hmrow.unread .hmpv { color:var(--fg); font-weight:500; }
+  .hmbadge { flex:none; min-width:22px; height:22px; padding:0 6px; box-sizing:border-box; border-radius:11px; background:var(--accent); color:var(--accent-fg); font-size:13px; font-weight:600; display:grid; place-items:center; }
+  .hmcall { flex:none; width:40px; height:40px; padding:0; border-radius:50%; display:grid; place-items:center; }
+  #hmEmpty { padding:32px 24px; text-align:center; color:var(--mute); }
+  #hmBack { padding:6px 12px; border-radius:999px; font-size:20px; line-height:1; }
+  #hmLog { padding:10px 12px; display:flex; flex-direction:column; gap:4px; }
+  .bub { max-width:80%; padding:8px 12px; border-radius:18px; line-height:1.35; word-break:break-word; white-space:pre-wrap; background:var(--surface2); align-self:flex-start; border-bottom-left-radius:6px; }
+  .bub.out { align-self:flex-end; background:var(--accent); color:var(--accent-fg); border-bottom-left-radius:18px; border-bottom-right-radius:6px; }
+  .bub small { display:block; text-align:right; font-size:11px; opacity:.7; margin-top:2px; }
+  .bub.failed small { color:#ff6b6b; opacity:1; font-weight:600; cursor:pointer; }
+  .hmday { align-self:center; font-size:12px; color:var(--mute); margin:8px 0 2px; }
+  #hmForm { display:flex; gap:8px; padding:8px 12px; border-top:1px solid var(--line); background:var(--surface); flex:none; }
+  #hmInput { flex:1; min-width:0; border-radius:999px; padding:10px 16px; font-size:16px; }
+  #hmSend { border-radius:999px; padding:10px 18px; }
+  #hmSug { padding:6px 16px; font-size:13px; color:var(--mute); display:flex; gap:8px; align-items:center; flex:none; }
 </style>
 </head>
 <body>
@@ -372,6 +407,20 @@
 
 <div class="stage" id="stage">
   <video id="remote" autoplay playsinline></video>
+  <div id="hmWrap" aria-label="Chats">
+    <div id="hmList">
+      <div class="hmh"><h2>Chats</h2><button id="hmContacts" class="secondary">Contacts</button></div>
+      <div id="hmRows"></div>
+      <div id="hmEmpty">No contacts yet. Open Contacts to add a friend by username or ID.</div>
+    </div>
+    <div id="hmConv" hidden>
+      <div class="hmh"><button id="hmBack" class="secondary" aria-label="Back">&#8249;</button><h2 id="hmName"></h2><button id="hmCall" class="hmcall" aria-label="Call"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07 19.5 19.5 0 01-6-6 19.79 19.79 0 01-3.07-8.67A2 2 0 014.11 2h3a2 2 0 012 1.72c.13.96.36 1.9.7 2.81a2 2 0 01-.45 2.11L8.09 9.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0122 16.92z"/></svg></button></div>
+      <div id="hmSug" hidden><span>Not in your contacts</span><button id="hmAdd" class="secondary">Add</button></div>
+      <div id="hmLog"></div>
+      <form id="hmForm" autocomplete="off"><input id="hmInput" placeholder="Message" enterkeyhint="send" maxlength="2000"><button id="hmSend">Send</button></form>
+    </div>
+  </div>
+
   <div id="empty">Enter a room id and press Join.<br>Share the same room id with the other person.<div id="acTip">Rooms need no account. An account gives you one ID on all your devices and a contact book.<br><button id="acTipBtn" class="secondary" style="margin-top:6px">Sign in or create an account</button></div></div>
   <video id="local" data-pos="br" autoplay playsinline muted></video>
   <div id="stats"></div>
@@ -420,7 +469,7 @@
 const $ = (id) => document.getElementById(id);
 // Version: bump on each release. Deployed copy also served as /version.json
 // ({"version": "..."}) so open tabs can detect a newer deploy.
-const VERSION = '0.9.28';
+const VERSION = '0.9.30';
 const BUILD = '2026-12-15';
 $('ver').textContent = ' v' + VERSION;
 $('ver').title = `build ${BUILD}`;
@@ -1195,7 +1244,9 @@ window.__acReady = true;
 // The password never leaves the device: we derive a 256-bit key with PBKDF2 (salt = username) and send only that.
 const ACCT_KEY = 'acct';
 const acct = () => { try { return JSON.parse(store.get(ACCT_KEY) || 'null'); } catch (_e) { return null; } };
-const setAcct = (a) => { if (a) store.set(ACCT_KEY, JSON.stringify(a)); else { try { localStorage.removeItem(ACCT_KEY); } catch (_e) {} } };
+// Android app: hand the session to native code so calls can be answered and pushed to this phone while the page is not running
+const tellNative = (a) => { try { if (window.AtomAndroid && window.AtomAndroid.setAccount) window.AtomAndroid.setAccount(a ? JSON.stringify({ token: a.token, userId: a.userId, username: a.username, server: SERVER }) : ''); } catch (_e) {} };
+const setAcct = (a) => { if (a) store.set(ACCT_KEY, JSON.stringify(a)); else { try { localStorage.removeItem(ACCT_KEY); } catch (_e) {} } tellNative(a); };
 const deviceInfo = () => {
   let id = store.get('did');
   if (!id) { id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join(''); store.set('did', id); }
@@ -1242,7 +1293,7 @@ function renderAcct() {
   $('acSaved').style.display = pendingCode ? '' : 'none';
   $('acIn').style.display = a && !pendingCode ? '' : 'none';
   $('idBtn').classList.toggle('has-id', !!a); $('idBtn').title = a ? 'Account: ' + a.username : 'Account: sign in or create one';
-  syncContactsUi();
+  syncContactsUi(); if (typeof chatsRefresh === 'function') chatsRefresh();
   if (pendingCode) $('acSavedCode').textContent = fmtCode(pendingCode);
   if (a && !pendingCode) { $('acName').textContent = a.username; $('idShow').textContent = fmtId(a.userId); loadDevices(); }
 }
@@ -1302,6 +1353,7 @@ let contacts = ctCache();
 const ctErr = (t) => { $('ctErr').textContent = t || ''; };
 const ctName = (c) => c.alias || c.username;
 function renderContacts() {
+  if (typeof renderHome === 'function' && acct()) renderHome();
   const box = $('ctList'); box.textContent = '';
   $('ctEmpty').style.display = contacts.length ? 'none' : '';
   for (const c of contacts) {
@@ -1353,7 +1405,7 @@ function connectInbox() {
   const a = acct(); if (!a || inbox) return;
   let sock, ping; try { sock = new WebSocket(`${SCHEME[1]}://${SERVER}/inbox`, ['bearer.' + a.token]); } catch (_e) { return; }
   inbox = sock;
-  sock.onopen = () => { inboxTry = 0; ping = setInterval(() => { try { sock.send('ping'); } catch (_e) {} }, 25000); };
+  sock.onopen = () => { inboxTry = 0; syncMsgs(); ping = setInterval(() => { try { sock.send('ping'); } catch (_e) {} }, 25000); };
   sock.onmessage = (ev) => { if (ev.data === 'pong') return; try { onInboxMsg(JSON.parse(ev.data)); } catch (_e) {} };
   sock.onclose = () => {
     clearInterval(ping); if (inbox === sock) inbox = null; if (!acct()) return;
@@ -1390,6 +1442,8 @@ function onInboxMsg(m) {
     if (incoming && incoming.room === m.room) { const n = incoming.name; hideIncoming(); callToast('Missed call from ' + n); }
   } else if (m.type === 'call-decline') {
     if (outgoing && outgoing.room === m.room) { const n = outgoing.name; endOutgoing(); if (stream) leave(); callToast(m.reason === 'busy' ? n + ' is busy' : n + ' declined the call'); }
+  } else if (m.type === 'msg') {
+    onMsgEvent(m);
   } else if (m.type === 'call-accept') {
     if (outgoing && outgoing.room === m.room) endOutgoing(); // answered: stop the no-answer timer
   }
@@ -1401,6 +1455,13 @@ $('incAccept').onclick = () => {
   answer(i.from.id, i.room, 'accept'); $('room').value = i.room; $('join').click();
 };
 
+// Called by the Android app after the user accepts a call from a notification: join that room now
+window.atomJoin = (room) => {
+  if (!/^[\w-]{1,64}$/.test(room) || stream) return;
+  if (incoming && incoming.room === room) hideIncoming();
+  ['ctDlg', 'idDlg'].forEach((d) => { if ($(d).open) $(d).close(); });
+  $('room').value = room; $('join').click();
+};
 function endOutgoing() { if (outgoing) { clearTimeout(outgoing.timer); outgoing = null; } }
 function cancelOutgoing(msg) {
   const o = outgoing; endOutgoing(); if (!o) return;
@@ -1418,6 +1479,174 @@ async function callContact(c) {
   $('ctDlg').close();
   outgoing = { to: c.id, room, name: ctName(c), timer: setTimeout(() => { if (outgoing && outgoing.room === room) { if (peerId) endOutgoing(); else cancelOutgoing('No answer from ' + ctName(c)); } }, 45000) };
   $('room').value = room; callToast('Calling ' + ctName(c) + '...'); $('join').click();
+}
+
+tellNative(acct()); // tell the Android app who is signed in (after a page load)
+// ---- Messages: the server keeps a message only until this device has downloaded it; the permanent copy is local (IndexedDB) ----
+let mdb = null, mdbUser = null, threads = new Map(), openPeer = null, hmSyncing = false;
+const MSG_STORE = 'msgs';
+function openMdb() {
+  const a = acct(); if (!a) return Promise.resolve(null);
+  if (mdb && mdbUser === a.userId) return Promise.resolve(mdb);
+  return new Promise((res) => {
+    try {
+      const r = indexedDB.open('atomconnect-msgs-' + a.userId, 1);
+      r.onupgradeneeded = () => { const s = r.result.createObjectStore(MSG_STORE, { keyPath: 'id' }); s.createIndex('peer', 'peer'); };
+      r.onsuccess = () => { mdb = r.result; mdbUser = a.userId; res(mdb); };
+      r.onerror = () => res(null);
+    } catch (_e) { res(null); }
+  });
+}
+const idbReq = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+async function dbPut(m, addOnly) {
+  const db = await openMdb(); if (!db) return false;
+  return new Promise((res) => {
+    const tx = db.transaction(MSG_STORE, 'readwrite'), st = tx.objectStore(MSG_STORE), rq = addOnly ? st.add(m) : st.put(m);
+    rq.onerror = (e) => { e.preventDefault(); }; // duplicate id: already stored
+    tx.oncomplete = () => res(!rq.error); tx.onabort = () => res(false);
+  });
+}
+async function dbHas(id) { const db = await openMdb(); return db ? !!(await idbReq(db.transaction(MSG_STORE).objectStore(MSG_STORE).get(id))) : false; }
+async function dbPeer(peer) { const db = await openMdb(); if (!db) return []; const l = await idbReq(db.transaction(MSG_STORE).objectStore(MSG_STORE).index('peer').getAll(peer)); return l.sort((a, b) => a.ts - b.ts); }
+async function loadThreads() {
+  threads = new Map(); const db = await openMdb(); if (!db) return;
+  const all = await idbReq(db.transaction(MSG_STORE).objectStore(MSG_STORE).getAll());
+  for (const m of all) addToThread(m);
+}
+function addToThread(m) {
+  let t = threads.get(m.peer); if (!t) { t = { peer: m.peer, name: m.pname || '', last: null, unread: 0 }; threads.set(m.peer, t); }
+  if (m.pname) t.name = m.pname;
+  if (!t.last || m.ts >= t.last.ts) t.last = m;
+  if (m.dir === 'in' && !m.read) t.unread++;
+}
+const peerInfo = (peer) => { const c = contacts.find((x) => x.id === peer), t = threads.get(peer); return { name: c ? ctName(c) : (t && t.name) || fmtId(peer), inContacts: !!c }; };
+const totalUnread = () => { let n = 0; for (const t of threads.values()) n += t.unread; return n; };
+function msgTime(ts) {
+  const d = new Date(ts), n = new Date();
+  if (d.toDateString() === n.toDateString()) return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return n - d < 6 * 864e5 ? d.toLocaleDateString([], { weekday: 'short' }) : d.toLocaleDateString([], { day: 'numeric', month: 'short' });
+}
+// native bridges: iOS (WKScriptMessageHandler "atom") and Android (AtomAndroid JavascriptInterface)
+function nativePost(msg) {
+  try { if (window.webkit && webkit.messageHandlers && webkit.messageHandlers.atom) { webkit.messageHandlers.atom.postMessage(msg); return true; } } catch (_e) {}
+  try { if (window.AtomAndroid) { if (msg.type === 'badge' && AtomAndroid.setBadge) { AtomAndroid.setBadge(msg.count); return true; } if (msg.type === 'notify' && AtomAndroid.notify) { AtomAndroid.notify(msg.title, msg.body, msg.peer); return true; } } } catch (_e) {}
+  return false;
+}
+function updateBadge() { const n = totalUnread(); document.title = (n ? '(' + n + ') ' : '') + 'AtomConnect'; nativePost({ type: 'badge', count: n }); }
+function notifyMsg(m) {
+  const who = peerInfo(m.peer).name;
+  if (stream) callToast('New message from ' + who);
+  const away = document.hidden || !document.hasFocus();
+  if (!away && openPeer === m.peer) return;
+  if (away) {
+    if (nativePost({ type: 'notify', title: who, body: m.body.slice(0, 160), peer: m.peer })) return;
+    try { if ('Notification' in window && Notification.permission === 'granted') { const n = new Notification(who, { body: m.body.slice(0, 160), tag: 'msg-' + m.peer }); n.onclick = () => { focus(); window.atomOpenChat(m.peer); }; } } catch (_e) {}
+  }
+}
+async function ingest(list) {
+  // store locally FIRST, then tell the server it may delete its copy
+  const ackIds = [], fresh = [];
+  for (const x of list) {
+    const m = { id: x.id, peer: x.from.id, dir: 'in', body: x.body, ts: x.ts, read: 0, status: 'recv', pname: x.from.alias || x.from.username };
+    if (await dbHas(m.id)) { ackIds.push(m.id); continue; }
+    if (await dbPut(m, true)) { ackIds.push(m.id); fresh.push(m); } // IndexedDB unavailable: leave it on the server
+  }
+  for (const m of fresh) {
+    if (openPeer === m.peer && !document.hidden) m.read = 1;
+    addToThread(m); if (m.read) { m.read = 1; await dbPut(m); }
+  }
+  if (ackIds.length) authed('/messages/ack', { body: { ids: ackIds } }).catch(() => {});
+  for (const m of fresh) notifyMsg(m);
+  if (fresh.length) { renderHome(); updateBadge(); if (openPeer && fresh.some((m) => m.peer === openPeer)) renderConv(); }
+  return fresh.length;
+}
+async function syncMsgs() {
+  if (!acct() || hmSyncing) return; hmSyncing = true;
+  try { for (let i = 0; i < 20; i++) { const r = await authed('/messages', { method: 'GET' }); if (!r.messages.length) break; await ingest(r.messages); if (r.messages.length < 200) break; } }
+  catch (_e) {} finally { hmSyncing = false; }
+}
+function onMsgEvent(m) { ingest([m]); }
+async function sendMsg(peer, text) {
+  text = text.trim(); if (!text) return;
+  const id = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('');
+  const m = { id, peer, dir: 'out', body: text, ts: Date.now(), read: 1, status: 'sending', pname: peerInfo(peer).name };
+  await dbPut(m); addToThread(m); renderHome(); if (openPeer === peer) renderConv();
+  await deliverOut(m);
+}
+async function deliverOut(m) {
+  try { const r = await authed('/messages', { body: { id: m.id, to: m.peer, body: m.body } }); m.status = 'sent'; m.ts = r.ts || m.ts; }
+  catch (_e) { m.status = 'failed'; }
+  await dbPut(m); const t = threads.get(m.peer); if (t && t.last && t.last.id === m.id) t.last = m;
+  renderHome(); if (openPeer === m.peer) renderConv();
+}
+async function retryFailed() { const db = await openMdb(); if (!db) return; const all = await idbReq(db.transaction(MSG_STORE).objectStore(MSG_STORE).getAll()); for (const m of all) if (m.dir === 'out' && m.status !== 'sent') { m.status = 'sending'; await deliverOut(m); } }
+async function markRead(peer) {
+  const t = threads.get(peer); if (!t || !t.unread) return;
+  const list = (await dbPeer(peer)).filter((m) => m.dir === 'in' && !m.read);
+  for (const m of list) { m.read = 1; await dbPut(m); }
+  t.unread = 0; updateBadge(); renderHome();
+}
+function renderHome() {
+  const box = $('hmRows'); box.textContent = '';
+  const rows = new Map();
+  for (const c of contacts) rows.set(c.id, { peer: c.id });
+  for (const t of threads.values()) rows.set(t.peer, { peer: t.peer });
+  const list = [...rows.values()].map((r) => ({ ...r, t: threads.get(r.peer), info: peerInfo(r.peer) }));
+  list.sort((a, b) => ((b.t && b.t.last ? b.t.last.ts : 0) - (a.t && a.t.last ? a.t.last.ts : 0)) || a.info.name.toLowerCase().localeCompare(b.info.name.toLowerCase()));
+  $('hmEmpty').hidden = list.length > 0;
+  for (const r of list) {
+    const row = document.createElement('div'); row.className = 'hmrow' + (r.t && r.t.unread ? ' unread' : ''); row.onclick = () => openChat(r.peer);
+    const av = document.createElement('div'); av.className = 'hmav'; av.textContent = (r.info.name.match(/[a-z0-9]/i) || ['?'])[0];
+    const mid = document.createElement('div'); mid.className = 'hmmid';
+    const top = document.createElement('div'); top.className = 'hmtop';
+    const nm = document.createElement('span'); nm.className = 'hmnm'; nm.textContent = r.info.name;
+    const tm = document.createElement('span'); tm.className = 'hmtm'; tm.textContent = r.t && r.t.last ? msgTime(r.t.last.ts) : ''; top.append(nm, tm);
+    const bot = document.createElement('div'); bot.className = 'hmbot';
+    const pv = document.createElement('span'); pv.className = 'hmpv';
+    pv.textContent = r.t && r.t.last ? (r.t.last.dir === 'out' ? 'You: ' : '') + r.t.last.body : (r.info.inContacts ? 'Tap to chat' : 'Not in your contacts');
+    bot.append(pv);
+    if (r.t && r.t.unread) { const b = document.createElement('span'); b.className = 'hmbadge'; b.textContent = r.t.unread > 99 ? '99+' : r.t.unread; bot.append(b); }
+    mid.append(top, bot);
+    const call = document.createElement('button'); call.className = 'hmcall'; call.setAttribute('aria-label', 'Call ' + r.info.name);
+    call.innerHTML = $('hmCall').innerHTML; call.onclick = (e) => { e.stopPropagation(); callContact(contacts.find((c) => c.id === r.peer) || { id: r.peer, username: r.info.name }); };
+    row.append(av, mid, call); box.append(row);
+  }
+}
+async function renderConv() {
+  const peer = openPeer; if (!peer) return;
+  const info = peerInfo(peer); $('hmName').textContent = info.name; $('hmSug').hidden = info.inContacts;
+  const msgs = await dbPeer(peer); if (openPeer !== peer) return;
+  const log = $('hmLog'), stick = log.scrollHeight - log.scrollTop - log.clientHeight < 80 || !log.childElementCount; log.textContent = '';
+  let day = '';
+  for (const m of msgs) {
+    const d = new Date(m.ts).toDateString();
+    if (d !== day) { day = d; const s = document.createElement('div'); s.className = 'hmday'; s.textContent = new Date(m.ts).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' }); log.append(s); }
+    const b = document.createElement('div'); b.className = 'bub' + (m.dir === 'out' ? ' out' : '') + (m.status === 'failed' ? ' failed' : '');
+    b.append(document.createTextNode(m.body));
+    const sm = document.createElement('small'); sm.textContent = new Date(m.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + (m.dir === 'out' ? (m.status === 'sent' ? ' \u2713' : m.status === 'failed' ? ' \u2022 not sent, tap to retry' : ' \u2026') : '');
+    if (m.status === 'failed') sm.onclick = () => { m.status = 'sending'; dbPut(m).then(() => { renderConv(); deliverOut(m); }); };
+    b.append(sm); log.append(b);
+  }
+  if (stick) log.scrollTop = log.scrollHeight;
+}
+async function openChat(peer) {
+  openPeer = peer; $('hmList').hidden = true; $('hmConv').hidden = false; $('hmLog').textContent = '';
+  await renderConv(); await markRead(peer); history.pushState({ hm: 1 }, '');
+}
+function closeChat() { openPeer = null; $('hmConv').hidden = true; $('hmList').hidden = false; renderHome(); }
+window.atomOpenChat = (peer) => { if (!acct() || stream) return; ['ctDlg', 'idDlg'].forEach((d) => { if ($(d).open) $(d).close(); }); openChat(String(peer).toUpperCase()); };
+addEventListener('popstate', () => { if (openPeer) closeChat(); });
+$('hmBack').onclick = () => { if (history.state && history.state.hm) history.back(); else closeChat(); };
+$('hmContacts').onclick = () => $('ctBtn').click();
+$('hmCall').onclick = () => { if (openPeer) callContact(contacts.find((c) => c.id === openPeer) || { id: openPeer, username: peerInfo(openPeer).name }); };
+$('hmAdd').onclick = async () => { const p = openPeer; $('hmAdd').disabled = true; try { const c = await authed('/contacts', { body: { q: p } }); contacts.push(c); store.set(CT_KEY, JSON.stringify(contacts)); } catch (_e) {} $('hmAdd').disabled = false; renderConv(); renderHome(); };
+$('hmForm').onsubmit = (e) => { e.preventDefault(); const v = $('hmInput').value; if (!v.trim() || !openPeer) return; $('hmInput').value = ''; sendMsg(openPeer, v); $('hmInput').focus(); };
+document.addEventListener('visibilitychange', () => { if (!document.hidden && acct()) { syncMsgs(); if (openPeer) markRead(openPeer); } });
+// called whenever the signed-in state or contact list changes
+async function chatsRefresh() {
+  const a = acct(); document.body.classList.toggle('signed', !!a);
+  if (!a) { threads = new Map(); mdb = null; mdbUser = null; openPeer = null; $('hmConv').hidden = true; $('hmList').hidden = false; $('hmRows').textContent = ''; updateBadge(); return; }
+  await loadThreads(); renderHome(); updateBadge(); loadContacts(); await syncMsgs(); retryFailed();
 }
 
 setMode('in'); renderAcct(); // first render, after both the account and contacts code is defined
