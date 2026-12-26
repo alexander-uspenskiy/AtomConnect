@@ -1,7 +1,9 @@
 name: desktop
 on:
   push:
+    branches: [main]
     paths: ['desktop/**', '.github/workflows/desktop.yml']
+    tags: ['desktop-v*']
   workflow_dispatch:
 jobs:
   build:
@@ -25,5 +27,15 @@ jobs:
           name: atomconnect-${{ matrix.os }}
           path: |
             desktop/dist/*.dmg
-            desktop/dist/*.zip
             desktop/dist/*.exe
+  release:
+    # a tag like desktop-v0.1.0 publishes the installers; the download page links to releases/latest/download/<fixed name>
+    if: startsWith(github.ref, 'refs/tags/desktop-v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - run: gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" --title "AtomConnect desktop ${GITHUB_REF_NAME#desktop-v}" --notes "Unsigned build. Windows: SmartScreen > More info > Run anyway. macOS: right-click the app > Open the first time." --prerelease
+        env: { GH_TOKEN: '${{ github.token }}' }

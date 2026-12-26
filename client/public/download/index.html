@@ -1,19 +1,54 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AtomConnect for Android</title>
+<title>Download AtomConnect</title>
 <link rel="icon" href="/favicon.svg">
 <style>
-  :root{color-scheme:light dark} body{margin:0;min-height:100dvh;display:grid;place-items:center;font:16px/1.5 system-ui,sans-serif;background:#f5f6f8;color:#14171c}
-  @media (prefers-color-scheme:dark){body{background:#0b0d11;color:#e8ebf0}.card{background:#14171e;border-color:#262b35}small,.mute{color:#98a1b0}}
-  .card{max-width:420px;margin:24px;padding:28px 24px;border:1px solid #e1e4ea;border-radius:20px;background:#fff;text-align:center}
-  img{width:72px;height:72px;border-radius:18px} h1{margin:12px 0 4px;font-size:24px} .mute{color:#5d6675;margin:0 0 20px}
-  a.btn{display:block;padding:14px;border-radius:999px;background:#0f9484;color:#fff;font-weight:600;text-decoration:none;font-size:17px}
-  ol{text-align:left;padding-left:20px;margin:20px 0 8px;font-size:14px} small{display:block;margin-top:14px;word-break:break-all;color:#5d6675;font-size:12px}
-</style></head><body><main class="card">
-  <img src="/favicon.svg" alt="" width="72" height="72">
-  <h1>AtomConnect for Android</h1>
-  <p class="mute">Version 0.4.0 &middot; 3.2M &middot; Android 8.0 or newer</p>
-  <a class="btn" href="/download/AtomConnect.apk" download="AtomConnect-0.4.0.apk">Download APK</a>
-  <ol><li>Open the downloaded file.</li><li>If asked, allow installs from your browser or file manager.</li><li>Tap Install, then open AtomConnect.</li></ol>
-  <small>SHA-256 3b7c40172dd4e5687a3bcf02d5d972a7f4eb5edc7ed664383a398630dc2d4c1f</small>
+  :root{color-scheme:light dark} body{margin:0;min-height:100dvh;font:16px/1.5 system-ui,sans-serif;background:#f5f6f8;color:#14171c}
+  @media (prefers-color-scheme:dark){body{background:#0b0d11;color:#e8ebf0}.card{background:#14171e;border-color:#262b35}small,.mute{color:#98a1b0}a.alt{background:#262b35;color:#e8ebf0}}
+  main{max-width:460px;margin:0 auto;padding:24px;display:flex;flex-direction:column;gap:16px}
+  header{text-align:center} header img{width:64px;height:64px;border-radius:16px} h1{margin:10px 0 2px;font-size:26px}
+  .card{padding:22px 22px;border:1px solid #e1e4ea;border-radius:20px;background:#fff;text-align:center}
+  .card.you{border-color:#0f9484;box-shadow:0 0 0 2px #0f948433}
+  h2{margin:0 0 2px;font-size:20px} .mute{color:#5d6675;margin:0 0 16px;font-size:14px}
+  a.btn{display:block;padding:13px;border-radius:999px;background:#0f9484;color:#fff;font-weight:600;text-decoration:none;font-size:16px;margin-top:8px}
+  a.btn.alt{background:#e8ebf0;color:#14171c}
+  ol{text-align:left;padding-left:20px;margin:16px 0 4px;font-size:14px} small{display:block;margin-top:12px;word-break:break-all;color:#5d6675;font-size:12px}
+</style></head><body><main>
+  <header><img src="/favicon.svg" alt="" width="64" height="64"><h1>Download AtomConnect</h1><p class="mute" style="margin:0">Calls and chat on every device, signed in with the same account.</p></header>
+
+  <section class="card" id="android">
+    <h2>Android</h2>
+    <p class="mute">Version 0.4.0 &middot; 3.2M &middot; Android 8.0 or newer</p>
+    <a class="btn" href="/download/AtomConnect.apk" download="AtomConnect-0.4.0.apk">Download APK</a>
+    <ol><li>Open the downloaded file.</li><li>If asked, allow installs from your browser or file manager.</li><li>Tap Install, then open AtomConnect.</li></ol>
+    <small>SHA-256 3b7c40172dd4e5687a3bcf02d5d972a7f4eb5edc7ed664383a398630dc2d4c1f</small>
+  </section>
+
+  <section class="card" id="windows">
+    <h2>Windows</h2>
+    <p class="mute">Windows 10 or newer</p>
+    <a class="btn" href="https://github.com/alexander-uspenskiy/AtomConnect/releases/latest/download/AtomConnect-Setup.exe">Download installer</a>
+    <ol><li>Run the installer. If Windows SmartScreen appears, choose More info, then Run anyway (the app is not code-signed yet).</li><li>Let AtomConnect start with Windows, so incoming calls ring while it waits in the tray.</li></ol>
+  </section>
+
+  <section class="card" id="mac">
+    <h2>Mac</h2>
+    <p class="mute">macOS 11 or newer</p>
+    <a class="btn" href="https://github.com/alexander-uspenskiy/AtomConnect/releases/latest/download/AtomConnect-mac-arm64.dmg">Download for Apple silicon</a>
+    <a class="btn alt" href="https://github.com/alexander-uspenskiy/AtomConnect/releases/latest/download/AtomConnect-mac-x64.dmg">Download for Intel</a>
+    <ol><li>Open the disk image and drag AtomConnect to Applications.</li><li>The first time, right-click the app and choose Open (it is not notarized yet).</li><li>Allow the camera and microphone, and let it open at login so calls ring from the menu bar.</li></ol>
+  </section>
+
+  <section class="card" id="iphone">
+    <h2>iPhone and iPad</h2>
+    <p class="mute">Not on the App Store yet. In any browser, open <b>atomconnect-client.atomhealth.workers.dev</b> and use Share &rarr; Add to Home Screen.</p>
+  </section>
+  <script>
+    // put the visitor's own platform first and highlight it
+    (function () {
+      var ua = navigator.userAgent, id = /Android/.test(ua) ? 'android' : /iPhone|iPad|iPod/.test(ua) ? 'iphone' : /Windows/.test(ua) ? 'windows' : /Mac/.test(ua) ? 'mac' : '';
+      var el = id && document.getElementById(id);
+      if (el) { el.classList.add('you'); el.parentNode.insertBefore(el, document.querySelector('header').nextSibling); }
+    })();
+  </script>
 </main></body></html>

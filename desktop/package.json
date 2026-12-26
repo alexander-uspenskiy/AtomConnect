@@ -18,21 +18,52 @@
   "build": {
     "appId": "app.atomconnect.desktop",
     "productName": "AtomConnect",
-    "directories": { "output": "dist", "buildResources": "build" },
-    "files": ["src/**/*", "package.json"],
-    "protocols": [{ "name": "AtomConnect", "schemes": ["atomconnect"] }],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "protocols": [
+      {
+        "name": "AtomConnect",
+        "schemes": [
+          "atomconnect"
+        ]
+      }
+    ],
     "mac": {
       "category": "public.app-category.social-networking",
-      "target": ["dmg", "zip"],
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
       "hardenedRuntime": true,
       "entitlements": "build/entitlements.mac.plist",
       "entitlementsInherit": "build/entitlements.mac.plist",
       "extendInfo": {
         "NSCameraUsageDescription": "AtomConnect uses the camera for video calls.",
         "NSMicrophoneUsageDescription": "AtomConnect uses the microphone for voice and video calls."
-      }
+      },
+      "artifactName": "AtomConnect-mac-${arch}.${ext}"
     },
-    "win": { "target": ["nsis"] },
-    "nsis": { "oneClick": false, "perMachine": false, "allowToChangeInstallationDirectory": true }
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "artifactName": "AtomConnect-Setup.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true
+    }
   }
 }
