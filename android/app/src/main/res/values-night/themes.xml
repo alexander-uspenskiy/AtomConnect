@@ -1,0 +1,8 @@
+<resources>
+    <style name="Theme.Atom" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:statusBarColor">#13161c</item>
+        <item name="android:navigationBarColor">#13161c</item>
+        <item name="android:windowBackground">#0b0d11</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

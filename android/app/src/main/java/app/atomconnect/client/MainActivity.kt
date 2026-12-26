@@ -74,7 +74,6 @@ class MainActivity : AppCompatActivity() {
             addView(Button(context).apply { text = "Server settings"; setOnClickListener { startActivity(Intent(context, SettingsActivity::class.java)) } })
         }
         val root = FrameLayout(this).apply {
-            setBackgroundColor(0xFF0d9488.toInt())
             addView(web, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
             addView(errorPanel, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         }
@@ -188,6 +187,19 @@ class MainActivity : AppCompatActivity() {
         /** Unread total from the web client; 0 clears the message notifications. */
         @JavascriptInterface
         fun setBadge(count: Int) { if (count <= 0) MessageNotifications.clearAll(applicationContext) }
+
+        /** Colours the system bars to match the page (called on theme change and when a call starts or ends). */
+        @JavascriptInterface
+        fun setBars(color: String, dark: Boolean) {
+            runOnUiThread {
+                runCatching {
+                    val c = android.graphics.Color.parseColor(color)
+                    window.statusBarColor = c; window.navigationBarColor = c
+                    val ctl = androidx.core.view.WindowInsetsControllerCompat(window, window.decorView)
+                    ctl.isAppearanceLightStatusBars = !dark; ctl.isAppearanceLightNavigationBars = !dark
+                }
+            }
+        }
 
         @JavascriptInterface
         fun callState(active: Boolean) { runOnUiThread { setCallActive(active) } }

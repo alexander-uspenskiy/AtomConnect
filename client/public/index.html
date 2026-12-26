@@ -302,6 +302,90 @@
   #hmInput { flex:1; min-width:0; border-radius:999px; padding:10px 16px; font-size:16px; }
   #hmSend { border-radius:999px; padding:10px 18px; }
   #hmSug { padding:6px 16px; font-size:13px; color:var(--mute); display:flex; gap:8px; align-items:center; flex:none; }
+  /* ======== UI refresh (0.10): account chip, overflow menu, welcome, sheets, toasts ======== */
+  header { position:relative; }
+  #moreWrap { display:contents; }
+  #moreBtn, #aboutLink { display:none; }
+  #moreMenu { display:contents; }
+  #idBtn { display:inline-flex; align-items:center; gap:8px; padding:4px 14px 4px 4px; border-radius:999px; position:relative; flex:none; }
+  #idBtn .av { position:relative; width:32px; height:32px; border-radius:50%; display:grid; place-items:center; background:var(--accent); color:var(--accent-fg); font-weight:700; font-size:15px; text-transform:uppercase; flex:none; }
+  #idBtn .av svg { width:18px; height:18px; }
+  #idBtn.has-id .av svg, #idBtn:not(.has-id) .av .ini { display:none; }
+  #idBtn:not(.has-id) .av { background:transparent; color:var(--accent); }
+  #idBtn .pres { display:none; position:absolute; right:-1px; bottom:-1px; width:12px; height:12px; border-radius:50%; background:#9aa3b2; border:2px solid var(--surface2); }
+  #idBtn.has-id .pres { display:block; }
+  body[data-pres=on] #idBtn .pres { background:#22c55e; }
+  #idBtn .tl { max-width:130px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
+
+  #callMsg { top:calc(env(safe-area-inset-top) + 64px); width:max-content; }
+  #hmRows:empty { display:none; } #hmEmpty { margin-top:10vh; }
+  #callMsg.show { display:flex; align-items:center; gap:10px; font-weight:500; animation:toastIn .22s ease-out; }
+  #callMsg::before { content:'i'; flex:none; width:22px; height:22px; border-radius:50%; display:grid; place-items:center; background:var(--surface2); color:var(--mute); font:700 13px/1 ui-sans-serif,system-ui,sans-serif; }
+  #callMsg[data-kind=ok] { border-color:var(--accent); }
+  #callMsg[data-kind=ok]::before { content:'\2713'; background:var(--accent); color:var(--accent-fg); }
+  @keyframes toastIn { from { opacity:0; transform:translate(-50%,-10px); } to { opacity:1; transform:translate(-50%,0); } }
+
+  .stage:not(.incall) #empty { background:var(--bg); color:var(--mute); }
+  #empty .wel { max-width:340px; display:flex; flex-direction:column; align-items:center; gap:10px; }
+  #empty .wel img { width:64px; height:64px; border-radius:16px; }
+  #empty .wel h2 { margin:6px 0 0; font-size:22px; color:var(--fg); }
+  #empty .wel p { margin:0; line-height:1.5; }
+  #acTip { margin-top:14px; display:flex; flex-direction:column; gap:8px; align-items:center; font-size:13px; pointer-events:auto; }
+  #acTip button { padding:12px 22px; border-radius:999px; font-size:15px; }
+
+  .dlgh { display:flex; align-items:center; gap:8px; padding:16px 18px 6px; }
+  .dlgh h2 { flex:1; margin:0 !important; font-size:19px !important; }
+  .dlgx { width:36px; height:36px; padding:0 !important; min-height:0 !important; border-radius:50%; display:grid; place-items:center; font-size:22px; line-height:1; }
+  .dlgb { padding:4px 18px 18px; overflow:auto; max-height:calc(88vh - 64px); max-height:calc(88dvh - 64px); }
+  #idDlg { padding:0; overflow:hidden; }
+  #idDlg input { border-radius:12px; padding:12px 14px; }
+  .seg { display:grid; grid-template-columns:1fr 1fr; gap:4px; padding:4px; background:var(--surface2); border-radius:12px; margin:6px 0 10px; }
+  .seg button { background:transparent; color:var(--mute); border:0; border-radius:9px; padding:10px; font-weight:600; }
+  .seg button.on { background:var(--surface); color:var(--fg); box-shadow:0 1px 3px #0003; }
+  #acGo { width:100%; padding:13px; border-radius:12px; font-size:16px; }
+  #idDlg .chk { display:flex; align-items:center; gap:8px; font-size:13px; margin:10px 0 0; }
+  #idDlg .chk input { width:18px; height:18px; min-height:0; margin:0; display:inline-block; padding:0; }
+  #idDlg .linkbtn { background:none; color:var(--accent); border:0; padding:6px 0; min-height:0; font-weight:600; font-size:14px; }
+  #idDlg .note { background:var(--surface2); border-radius:10px; padding:10px 12px; font-size:13px; color:var(--fg); margin:4px 0 8px; }
+  #idDlg .note[hidden], .warnbox[hidden] { display:none; }
+  .prof { display:flex; align-items:center; gap:14px; padding:6px 0 12px; }
+  .prof .bigav { width:60px; height:60px; border-radius:50%; background:var(--accent); color:var(--accent-fg); display:grid; place-items:center; font:700 26px ui-sans-serif,system-ui,sans-serif; text-transform:uppercase; flex:none; }
+  .prof .nm { font-size:20px; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .prof .st { font-size:13px; color:var(--mute); display:flex; align-items:center; gap:6px; }
+  .prof .st i { width:8px; height:8px; border-radius:50%; background:#9aa3b2; } body[data-pres=on] .prof .st i { background:#22c55e; }
+  .idrow { display:flex; align-items:center; gap:10px; background:var(--surface2); border-radius:12px; padding:10px 12px; margin:4px 0 6px; }
+  .idrow > div { flex:1; min-width:0; } .idrow .lbl { font-size:12px; color:var(--mute); }
+  #idDlg .idrow .big { font:600 20px ui-monospace,Menlo,monospace; margin:2px 0 0; }
+  .acts2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:16px; }
+  .acts2 button { padding:12px; border-radius:12px; }
+  button.dangerline { background:transparent; color:var(--danger); border:1px solid var(--danger); }
+  #wipeDlg { border:1px solid var(--line); border-radius:16px; background:var(--surface); color:var(--fg); padding:0; width:min(420px,94vw); }
+  #wipeDlg::backdrop { background:#000a; }
+  #wipeDlg h2 { margin:0; font-size:19px; } #wipeDlg p { margin:6px 0; font-size:14px; line-height:1.45; }
+  .warnbox { display:flex; gap:12px; background:var(--surface2); border:1px solid var(--danger); border-radius:12px; padding:12px; margin:10px 0 14px; }
+  .warnbox { background:color-mix(in srgb, var(--danger) 12%, var(--surface)); }
+  .warnbox svg { flex:none; color:var(--danger); } .warnbox b { font-size:14px; } .warnbox p { margin:4px 0 0 !important; font-size:13px !important; }
+  #wipeDlg .btns { display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; } #wipeDlg .btns button { padding:11px 18px; border-radius:12px; }
+  .hmt { flex:1; min-width:0; } .hmt h2 { display:block; } .hmt small { display:block; font-size:12px; color:var(--mute); margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #hmEmpty .ico { width:64px; height:64px; margin:0 auto 12px; border-radius:50%; background:var(--surface2); display:grid; place-items:center; color:var(--accent); }
+  #hmEmpty button { margin-top:14px; padding:12px 22px; border-radius:999px; }
+  @keyframes sheetIn { from { transform:translateY(40px); opacity:.4; } to { transform:none; opacity:1; } }
+  @media (max-width:800px) {
+    header { flex-wrap:nowrap; }
+    #moreBtn { display:inline-grid; place-items:center; width:44px; height:44px; padding:0; border-radius:50%; flex:none; }
+    #idBtn { width:44px; height:44px; padding:0; justify-content:center; }
+    #idBtn .tl { display:none; }
+    #idBtn .pres { right:2px; bottom:2px; }
+    #moreMenu { display:none; position:absolute; right:12px; top:calc(100% - 2px); z-index:30; min-width:240px; flex-direction:column; gap:2px; padding:6px; background:var(--surface); border:1px solid var(--line); border-radius:16px; box-shadow:0 12px 36px #0005; }
+    #moreMenu.open { display:flex; animation:toastIn .18s ease-out; }
+    #moreMenu #theme, #moreMenu #linkBtn, #moreMenu #ctBtn, #moreMenu #aboutLink { display:flex; align-items:center; gap:12px; width:100% !important; flex:none !important; justify-content:flex-start !important; padding:12px 14px !important; min-height:48px; border-radius:10px !important; background:transparent !important; border:0 !important; color:var(--fg); text-decoration:none; font-weight:500; font-size:15px; }
+    #moreMenu #theme .tl, #moreMenu #linkBtn .tl, #moreMenu #ctBtn .tl { display:inline; }
+    #moreMenu #theme:active, #moreMenu #linkBtn:active, #moreMenu #ctBtn:active, #moreMenu #aboutLink:active { background:var(--surface2) !important; }
+    #contact { display:none; }
+    #ctDlg, #idDlg, #wipeDlg { margin:auto auto 0; width:100%; max-width:none; border-radius:22px 22px 0 0; border-bottom:0; max-height:94vh; max-height:94dvh; animation:sheetIn .22s ease-out; }
+    #idDlg .dlgb { max-height:calc(94vh - 64px); max-height:calc(94dvh - 64px); }
+    .hmh { padding-top:14px; }
+  }
 </style>
 </head>
 <body>
@@ -324,18 +408,21 @@
   <div class="btns"><button id="ctClose" class="secondary">Close</button></div>
 </dialog>
 
-<dialog id="idDlg" aria-label="My account">
-  <h2>My account</h2>
-
+<dialog id="idDlg" aria-label="Account">
+  <div class="dlgh"><h2>Account</h2><button id="idClose" class="secondary dlgx" aria-label="Close">&times;</button></div>
+  <div class="dlgb">
   <div id="acOut">
-    <p>Your account gives you one ID you can use on every device. No phone number or email needed.</p>
-    <div class="tabs" role="tablist"><button class="secondary on" data-mode="in">Sign in</button><button class="secondary" data-mode="up">Create account</button><button class="secondary" data-mode="rec">Forgot password</button></div>
+    <div class="note" id="acNote" hidden></div>
+    <p id="acIntro"></p>
+    <div class="seg" id="acSeg" role="tablist"><button class="secondary on" data-mode="in">Sign in</button><button class="secondary" data-mode="up">Create account</button></div>
     <label>Username<input id="acUser" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="20"></label>
     <div class="hint" id="acUserHint"></div>
     <label id="acCodeRow" style="display:none">Recovery code<input id="acCodeIn" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="from when you created the account"></label>
     <label><span id="acPwLabel">Password</span><input id="acPw" type="password" autocomplete="current-password"></label>
     <label id="acPw2Row" style="display:none">Repeat password<input id="acPw2" type="password" autocomplete="new-password"></label>
+    <label class="chk"><input type="checkbox" id="acShowPw"> Show password</label>
     <div class="btns"><button id="acGo">Sign in</button></div>
+    <button id="acForgot" class="linkbtn" type="button">Forgot password?</button><button id="acBack" class="linkbtn" type="button" style="display:none">&#8249; Back to sign in</button>
     <p class="small">Your password never leaves this device: only a derived key is sent to the server.</p>
   </div>
 
@@ -346,9 +433,8 @@
   </div>
 
   <div id="acIn" style="display:none">
-    <p>Signed in as <b id="acName"></b>. Your ID (share it so people can add you):</p>
-    <div class="big" id="idShow"></div>
-    <div class="btns"><button id="idCopy">Copy ID</button></div>
+    <div class="prof"><div class="bigav" id="acAv"></div><div style="min-width:0"><div class="nm" id="acName"></div><div class="st"><i></i><span id="acPres">Connecting...</span></div></div></div>
+    <div class="idrow"><div><div class="lbl">Your ID: share it so people can add you</div><div class="big" id="idShow"></div></div><button id="idCopy" class="secondary">Copy</button></div>
     <hr>
     <p><b>Your devices</b></p>
     <div id="acDevices"></div>
@@ -364,12 +450,21 @@
       <div class="btns"><button id="rcGo" class="secondary">Generate new code</button></div>
       <p class="small">The old code stops working.</p>
     </details>
-    <hr>
-    <div class="btns"><button id="acOutBtn" class="danger">Sign out</button></div>
+    <div class="acts2"><button id="acSwitchBtn" class="secondary">Switch account</button><button id="acOutBtn" class="dangerline">Sign out</button></div>
+    <p class="small">Signing out removes this account's message history from this device.</p>
   </div>
 
   <div class="err" id="idErr" role="alert"></div>
-  <div class="btns"><button id="idClose" class="secondary">Close</button></div>
+  </div>
+</dialog>
+
+<dialog id="wipeDlg" aria-labelledby="wipeTitle">
+  <div class="dlgh"><h2 id="wipeTitle">Sign out?</h2></div>
+  <div class="dlgb">
+    <p id="wipeLead"></p>
+    <div class="warnbox" id="wipeWarn" role="alert"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0zM12 9v4M12 17h.01"/></svg><div><b id="wipeHead"></b><p id="wipeBody"></p></div></div>
+    <div class="btns"><button id="wipeNo" class="secondary">Cancel</button><button id="wipeYes" class="danger">Delete and sign out</button></div>
+  </div>
 </dialog>
 
 <div id="update"><span>New version available</span><button id="reload">Reload</button></div>
@@ -377,11 +472,16 @@
   <h1><a class="home" href="https://alexander-uspenskiy.github.io/AtomConnect/" target="_blank" rel="noopener" title="AtomConnect website"><img src="/favicon.svg" alt="" width="22" height="22"><span class="brand">AtomConnect</span></a><span id="ver"></span></h1>
   <input id="room" placeholder="room id" size="14" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
   <button id="join">Join</button>
-  <button id="linkBtn" class="secondary" title="Create invite link (uses room id, or generates one) and copy it" aria-label="Copy invite link"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 007.07 0l3-3a5 5 0 00-7.07-7.07l-1.5 1.5"/><path d="M14 11a5 5 0 00-7.07 0l-3 3a5 5 0 007.07 7.07l1.5-1.5"/></svg><span class="tl">Link</span></button>
-<div id="linkToast" role="status"></div>
-  <button id="ctBtn" class="secondary" title="Contacts" aria-label="Contacts"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="10" r="2.5"/><path d="M7.5 17a4.5 4.5 0 019 0M2 8h2M2 12h2M2 16h2"/></svg><span class="tl">Contacts</span></button>
-  <button id="idBtn" class="secondary" title="My ID: your identity, reusable on other devices" aria-label="My ID"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0116 0"/></svg><span class="tl">ID</span></button>
-  <button id="theme" class="secondary" title="Theme: system / dark / light" aria-label="Theme"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v18" /><path d="M12 3a9 9 0 010 18z" fill="currentColor"/></svg><span class="tl">Theme: System</span></button>
+  <button id="idBtn" class="secondary" title="Account: sign in or create one" aria-label="Sign in or create account"><span class="av"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0116 0"/></svg><b class="ini" id="idIni"></b></span><span class="tl" id="idLbl">Sign in</span><i class="pres" id="idPres"></i></button>
+  <div id="linkToast" role="status"></div>
+  <div id="moreWrap">
+  <button id="moreBtn" class="secondary" aria-label="More" aria-haspopup="true" aria-expanded="false" title="More"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>
+  <div id="moreMenu" role="menu">
+    <button id="ctBtn" class="secondary" title="Contacts" aria-label="Contacts"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="10" r="2.5"/><path d="M7.5 17a4.5 4.5 0 019 0M2 8h2M2 12h2M2 16h2"/></svg><span class="tl">Contacts</span></button>
+    <button id="linkBtn" class="secondary" title="Create invite link (uses room id, or generates one) and copy it" aria-label="Copy invite link"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 007.07 0l3-3a5 5 0 00-7.07-7.07l-1.5 1.5"/><path d="M14 11a5 5 0 00-7.07 0l-3 3a5 5 0 007.07 7.07l1.5-1.5"/></svg><span class="tl">Link</span></button>
+    <button id="theme" class="secondary" title="Theme: system / dark / light" aria-label="Theme"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v18" /><path d="M12 3a9 9 0 010 18z" fill="currentColor"/></svg><span class="tl">Theme: System</span></button>
+    <a id="aboutLink" href="https://alexander-uspenskiy.github.io/AtomConnect/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg><span class="tl">About and GitHub</span></a>
+  </div></div>
   <button id="settingsBtn" class="secondary desktop-only" title="Camera, microphone and speaker">Settings</button>
   <span id="status" class="sys">idle</span>
   <span id="timer" class="sys" title="Call duration"></span>
@@ -409,9 +509,9 @@
   <video id="remote" autoplay playsinline></video>
   <div id="hmWrap" aria-label="Chats">
     <div id="hmList">
-      <div class="hmh"><h2>Chats</h2><button id="hmContacts" class="secondary">Contacts</button></div>
+      <div class="hmh"><div class="hmt"><h2>Chats</h2><small id="hmWho"></small></div><button id="hmContacts" class="secondary">+ Add contact</button></div>
       <div id="hmRows"></div>
-      <div id="hmEmpty">No contacts yet. Open Contacts to add a friend by username or ID.</div>
+      <div id="hmEmpty"><div class="ico"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg></div><b>No chats yet</b><br>Add a friend by username or ID to message or call them.<br><button id="hmEmptyBtn">Add a contact</button></div>
     </div>
     <div id="hmConv" hidden>
       <div class="hmh"><button id="hmBack" class="secondary" aria-label="Back">&#8249;</button><h2 id="hmName"></h2><button id="hmCall" class="hmcall" aria-label="Call"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07 19.5 19.5 0 01-6-6 19.79 19.79 0 01-3.07-8.67A2 2 0 014.11 2h3a2 2 0 012 1.72c.13.96.36 1.9.7 2.81a2 2 0 01-.45 2.11L8.09 9.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0122 16.92z"/></svg></button></div>
@@ -421,7 +521,7 @@
     </div>
   </div>
 
-  <div id="empty">Enter a room id and press Join.<br>Share the same room id with the other person.<div id="acTip">Rooms need no account. An account gives you one ID on all your devices and a contact book.<br><button id="acTipBtn" class="secondary" style="margin-top:6px">Sign in or create an account</button></div></div>
+  <div id="empty"><div class="wel"><img src="/favicon.svg" alt="" width="64" height="64"><h2>AtomConnect</h2><p>Video calls and chat that just work. Enter a room id above and press Join: no account needed.</p><div id="acTip"><button id="acTipBtn">Sign in or create account</button><span>An account gives you one ID on every device, a contact book and direct calls.</span></div></div></div>
   <video id="local" data-pos="br" autoplay playsinline muted></video>
   <div id="stats"></div>
   <div class="q" id="qRemote" role="img" aria-label="Remote connection quality"><i></i><i></i><i></i><i></i></div>
@@ -469,7 +569,7 @@
 const $ = (id) => document.getElementById(id);
 // Version: bump on each release. Deployed copy also served as /version.json
 // ({"version": "..."}) so open tabs can detect a newer deploy.
-const VERSION = '0.9.30';
+const VERSION = '0.10.0';
 const BUILD = '2026-12-15';
 $('ver').textContent = ' v' + VERSION;
 $('ver').title = `build ${BUILD}`;
@@ -1273,15 +1373,18 @@ const setErr = (t) => { $('idErr').textContent = t || ''; };
 let acMode = 'in', pendingCode = null;
 function setMode(m) {
   acMode = m; setErr('');
-  document.querySelectorAll('#acOut .tabs button').forEach((b) => b.classList.toggle('on', b.dataset.mode === m));
+  document.querySelectorAll('#acOut .seg button').forEach((b) => b.classList.toggle('on', b.dataset.mode === m));
+  $('acSeg').style.display = m === 'rec' ? 'none' : ''; $('acForgot').style.display = m === 'in' ? '' : 'none'; $('acBack').style.display = m === 'rec' ? '' : 'none';
+  $('acIntro').textContent = { in: 'Sign in to use your ID, contacts and direct calls on this device.', up: 'One ID on every device. No phone number or email needed.', rec: 'Enter your recovery code and choose a new password.' }[m];
   $('acCodeRow').style.display = m === 'rec' ? '' : 'none'; $('acPw2Row').style.display = m === 'in' ? 'none' : '';
   $('acPwLabel').textContent = m === 'rec' ? 'New password' : 'Password';
   $('acPw').autocomplete = m === 'in' ? 'current-password' : 'new-password';
   $('acGo').textContent = { in: 'Sign in', up: 'Create account', rec: 'Reset password' }[m];
   $('acUserHint').textContent = m === 'up' ? '3-20 characters: letters, digits, . _ -' : ''; $('acUserHint').className = 'hint';
 }
-document.querySelectorAll('#acOut .tabs button').forEach((b) => { b.onclick = () => setMode(b.dataset.mode); });
-let chkTimer = null;
+document.querySelectorAll('#acOut .seg button').forEach((b) => { b.onclick = () => setMode(b.dataset.mode); });
+$('acForgot').onclick = () => setMode('rec'); $('acBack').onclick = () => setMode('in');
+$('acShowPw').onchange = (e) => { ['acPw', 'acPw2'].forEach((i) => { $(i).type = e.target.checked ? 'text' : 'password'; }); };let chkTimer = null;
 $('acUser').oninput = () => {
   if (acMode !== 'up') return; clearTimeout(chkTimer); const u = $('acUser').value.trim(), h = $('acUserHint');
   if (!/^[a-z0-9][a-z0-9_.-]{2,19}$/i.test(u)) { h.textContent = '3-20 characters: letters, digits, . _ -'; h.className = 'hint'; return; }
@@ -1292,10 +1395,13 @@ function renderAcct() {
   $('acOut').style.display = !a && !pendingCode ? '' : 'none';
   $('acSaved').style.display = pendingCode ? '' : 'none';
   $('acIn').style.display = a && !pendingCode ? '' : 'none';
-  $('idBtn').classList.toggle('has-id', !!a); $('idBtn').title = a ? 'Account: ' + a.username : 'Account: sign in or create one';
+  const ib = $('idBtn'); ib.classList.toggle('has-id', !!a); ib.title = a ? 'Account: ' + a.username : 'Sign in or create an account'; ib.setAttribute('aria-label', a ? 'Account: ' + a.username : 'Sign in or create account');
+  $('idLbl').textContent = a ? a.username : 'Sign in'; $('idIni').textContent = a ? a.username.charAt(0) : '';
+  $('hmWho').textContent = a ? 'Signed in as ' + a.username : '';
+  if (!a) document.body.dataset.pres = 'off';
   syncContactsUi(); if (typeof chatsRefresh === 'function') chatsRefresh();
   if (pendingCode) $('acSavedCode').textContent = fmtCode(pendingCode);
-  if (a && !pendingCode) { $('acName').textContent = a.username; $('idShow').textContent = fmtId(a.userId); loadDevices(); }
+  if (a && !pendingCode) { $('acName').textContent = a.username; $('acAv').textContent = a.username.charAt(0); $('idShow').textContent = fmtId(a.userId); setPres(!!inbox && inbox.readyState === 1); loadDevices(); }
 }
 async function loadDevices() {
   try {
@@ -1309,7 +1415,15 @@ async function loadDevices() {
     }
   } catch (_e) {}
 }
-function accepted(r) { setAcct({ userId: r.userId, username: r.username, token: r.token }); if (r.recoveryCode) pendingCode = r.recoveryCode; ['acPw', 'acPw2', 'acCodeIn'].forEach((i) => { $(i).value = ''; }); renderAcct(); }
+let welcome = '';
+function accepted(r) {
+  setAcct({ userId: r.userId, username: r.username, token: r.token }); purgeOtherDbs(r.userId);
+  welcome = r.recoveryCode ? (acMode === 'up' ? 'Account created. Welcome, ' + r.username + '!' : 'Password reset. Signed in as ' + r.username) : 'Signed in as ' + r.username;
+  if (r.recoveryCode) pendingCode = r.recoveryCode;
+  ['acPw', 'acPw2', 'acCodeIn'].forEach((i) => { $(i).value = ''; $(i).type = i === 'acCodeIn' ? 'text' : 'password'; }); $('acShowPw').checked = false; $('acNote').hidden = true;
+  renderAcct(); if (!pendingCode) finishLogin();
+}
+function finishLogin() { const m = welcome; welcome = ''; if (!m) return; if ($('idDlg').open) $('idDlg').close(); callToast(m, 'ok'); }
 $('acGo').onclick = async (e) => {
   const username = $('acUser').value.trim(), pw = $('acPw').value; setErr('');
   if (!/^[a-z0-9][a-z0-9_.-]{2,19}$/i.test(username)) return setErr('Username: 3-20 characters, letters, digits, . _ -');
@@ -1330,8 +1444,8 @@ $('idBtn').onclick = () => { setMode(acMode); renderAcct(); $('idDlg').showModal
 $('idClose').onclick = () => { if (pendingCode && !confirm('You have not confirmed saving your recovery code. Close anyway? It will not be shown again.')) return; pendingCode = null; renderAcct(); $('idDlg').close(); };
 $('idCopy').onclick = (e) => copyText(fmtId(acct().userId), e.target, 'Copy ID');
 $('acSavedCopy').onclick = (e) => copyText(fmtCode(pendingCode), e.target, 'Copy');
-$('acSavedDone').onclick = () => { pendingCode = null; renderAcct(); };
-$('acOutBtn').onclick = async () => { try { await authed('/auth/logout'); } catch (_e) {} setAcct(null); renderAcct(); };
+$('acSavedDone').onclick = () => { pendingCode = null; renderAcct(); finishLogin(); };
+$('acOutBtn').onclick = () => doSignOut(false); $('acSwitchBtn').onclick = () => doSignOut(true);
 $('cpGo').onclick = async (e) => {
   const a = acct(), o = $('cpOld').value, n = $('cpNew').value; setErr('');
   if (n.length < 8) return setErr('New password must be at least 8 characters');
@@ -1400,20 +1514,20 @@ const syncContactsUi = () => { $('acTip').style.display = acct() ? 'none' : ''; 
 // ---- Direct calls: signed-in users only. Rooms (no account) are unchanged. ----
 // Each signed-in page keeps an inbox socket; calling someone sends them an invite that carries a fresh room id.
 let inbox = null, inboxTry = 0, inboxTimer = null, outgoing = null, incoming = null, ringCtx = null, ringTimer = null, msgTimer = null;
-const callToast = (t) => { const el = $('callMsg'); el.textContent = t; el.classList.add('show'); clearTimeout(msgTimer); msgTimer = setTimeout(() => el.classList.remove('show'), 5000); };
+const callToast = (t, kind) => { const el = $('callMsg'); el.textContent = t; el.dataset.kind = kind || 'info'; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); clearTimeout(msgTimer); msgTimer = setTimeout(() => el.classList.remove('show'), kind === 'ok' ? 4000 : 5000); };
 function connectInbox() {
   const a = acct(); if (!a || inbox) return;
   let sock, ping; try { sock = new WebSocket(`${SCHEME[1]}://${SERVER}/inbox`, ['bearer.' + a.token]); } catch (_e) { return; }
   inbox = sock;
-  sock.onopen = () => { inboxTry = 0; syncMsgs(); ping = setInterval(() => { try { sock.send('ping'); } catch (_e) {} }, 25000); };
+  sock.onopen = () => { inboxTry = 0; setPres(true); syncMsgs(); ping = setInterval(() => { try { sock.send('ping'); } catch (_e) {} }, 25000); };
   sock.onmessage = (ev) => { if (ev.data === 'pong') return; try { onInboxMsg(JSON.parse(ev.data)); } catch (_e) {} };
   sock.onclose = () => {
-    clearInterval(ping); if (inbox === sock) inbox = null; if (!acct()) return;
+    clearInterval(ping); if (inbox === sock) inbox = null; setPres(false); if (!acct()) return;
     if (inboxTry === 3) authed('/me', { method: 'GET' }).catch(() => {}); // an expired session signs out here
     inboxTimer = setTimeout(connectInbox, Math.min(30000, 1000 * 2 ** inboxTry++));
   };
 }
-function closeInbox() { clearTimeout(inboxTimer); inboxTry = 0; if (inbox) { const s = inbox; inbox = null; try { s.close(); } catch (_e) {} } }
+function closeInbox() { clearTimeout(inboxTimer); inboxTry = 0; setPres(false); if (inbox) { const s = inbox; inbox = null; try { s.close(); } catch (_e) {} } }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && acct() && !inbox) connectInbox(); });
 addEventListener('online', () => { if (acct() && !inbox) connectInbox(); });
 
@@ -1648,6 +1762,82 @@ async function chatsRefresh() {
   if (!a) { threads = new Map(); mdb = null; mdbUser = null; openPeer = null; $('hmConv').hidden = true; $('hmList').hidden = false; $('hmRows').textContent = ''; updateBadge(); return; }
   await loadThreads(); renderHome(); updateBadge(); loadContacts(); await syncMsgs(); retryFailed();
 }
+
+// ---- Sign out / switch account: warn, then erase this device's copy of the account's data ----
+function setPres(on) { document.body.dataset.pres = on ? 'on' : 'off'; const el = $('acPres'); if (el) el.textContent = on ? 'Online' : 'Connecting...'; }
+const MSGDB = 'atomconnect-msgs-';
+async function msgDbNames(extra) {
+  let names = []; try { if (indexedDB.databases) names = (await indexedDB.databases()).map((d) => d.name); } catch (_e) {}
+  if (extra && !names.includes(extra)) names.push(extra);
+  return names.filter((n) => n && n.startsWith(MSGDB));
+}
+const dropDb = (name) => new Promise((res) => { try { const r = indexedDB.deleteDatabase(name); r.onsuccess = r.onerror = r.onblocked = () => res(); setTimeout(res, 3000); } catch (_e) { res(); } });
+async function purgeOtherDbs(keepUserId) { for (const n of await msgDbNames()) if (n !== MSGDB + keepUserId) await dropDb(n); }
+async function wipeLocal(userId) {
+  if (mdb) { try { mdb.close(); } catch (_e) {} mdb = null; mdbUser = null; }
+  for (const n of await msgDbNames(MSGDB + userId)) await dropDb(n);
+  threads = new Map(); openPeer = null; contacts = []; store.set(CT_KEY, '[]');
+  ['hmRows', 'hmLog', 'ctList'].forEach((i) => { $(i).textContent = ''; }); ['hmInput', 'ctQ', 'ctAlias', 'msg'].forEach((i) => { if ($(i)) $(i).value = ''; });
+}
+async function msgStats() {
+  const db = await openMdb(); if (!db) return { n: 0, unsent: 0, peers: 0 };
+  const all = await idbReq(db.transaction(MSG_STORE).objectStore(MSG_STORE).getAll());
+  return { n: all.length, unsent: all.filter((m) => m.dir === 'out' && m.status !== 'sent').length, peers: new Set(all.map((m) => m.peer)).size };
+}
+async function confirmWipe(a, switching) {
+  const s = await msgStats(), dlg = $('wipeDlg'), pl = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+  $('wipeTitle').textContent = switching ? 'Switch account?' : 'Sign out?';
+  $('wipeLead').textContent = 'You will be signed out of ' + a.username + (switching ? ' so you can sign in to another account.' : '.');
+  $('wipeWarn').hidden = !s.n;
+  if (s.n) {
+    $('wipeHead').textContent = 'Message history will be deleted from this device';
+    $('wipeBody').textContent = pl(s.n, 'message') + ' with ' + pl(s.peers, 'contact') + ' are stored only on this device and will be permanently erased. Signing back in will not bring them back.'
+      + (s.unsent ? ' ' + pl(s.unsent, 'message') + ' ' + (s.unsent === 1 ? 'has' : 'have') + ' not been sent yet and will be lost.' : '') + ' Your account, contacts and recovery code are kept.';
+  }
+  const yes = $('wipeYes'); yes.textContent = (switching ? 'Switch account' : 'Sign out') + (s.n ? ' and delete' : ''); yes.className = s.n ? 'danger' : '';
+  return new Promise((res) => {
+    dlg.onclose = () => res(false);
+    $('wipeNo').onclick = () => dlg.close(); yes.onclick = () => { res(true); dlg.close(); };
+    dlg.showModal(); $('wipeNo').focus();
+  });
+}
+async function doSignOut(switching) {
+  const a = acct(); if (!a) return;
+  if (!(await confirmWipe(a, switching))) return;
+  try { if (incoming) { const i = incoming; hideIncoming(); answer(i.from.id, i.room, 'decline'); } if (outgoing) cancelOutgoing(); if (stream) leave(); } catch (_e) {}
+  try { await authed('/auth/logout'); } catch (_e) {}
+  await wipeLocal(a.userId); pendingCode = null; welcome = '';
+  setAcct(null); updateBadge();
+  ['acUser', 'acPw', 'acPw2', 'acCodeIn', 'cpOld', 'cpNew', 'rcPw'].forEach((i) => { $(i).value = ''; });
+  setMode('in'); renderAcct();
+  if (switching) { $('acNote').textContent = 'Signed out of ' + a.username + '. Sign in with another account, or create a new one.'; $('acNote').hidden = false; $('acUser').focus(); }
+  else { $('idDlg').close(); callToast('Signed out of ' + a.username); }
+}
+
+// ---- Overflow menu (phones) and Android system bar colours ----
+(() => {
+  const mm = $('moreMenu'), mb = $('moreBtn'), close = () => { mm.classList.remove('open'); mb.setAttribute('aria-expanded', 'false'); };
+  mb.onclick = (e) => { e.stopPropagation(); const o = mm.classList.toggle('open'); mb.setAttribute('aria-expanded', String(o)); };
+  document.addEventListener('click', (e) => { if (mm.classList.contains('open') && !mm.contains(e.target)) close(); });
+  mm.addEventListener('click', (e) => { if (e.target.closest('button,a')) setTimeout(close, 0); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+  $('hmEmptyBtn').onclick = () => $('ctBtn').click();
+  const bars = () => {
+    try {
+      if (!(window.AtomAndroid && AtomAndroid.setBars)) return;
+      let bg = '#000000', dark = true;
+      if (!document.body.classList.contains('incall')) {
+        const c = (getComputedStyle(document.querySelector('header')).backgroundColor.match(/\d+/g) || [255, 255, 255]).slice(0, 3).map(Number);
+        bg = '#' + c.map((n) => n.toString(16).padStart(2, '0')).join(''); dark = (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) < 128;
+      }
+      AtomAndroid.setBars(bg, dark);
+    } catch (_e) {}
+  };
+  new MutationObserver(bars).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  new MutationObserver(bars).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => setTimeout(bars, 60)); } catch (_e) {}
+  bars();
+})();
 
 setMode('in'); renderAcct(); // first render, after both the account and contacts code is defined
 </script>
