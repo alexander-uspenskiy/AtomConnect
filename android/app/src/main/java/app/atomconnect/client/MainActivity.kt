@@ -51,6 +51,8 @@ class MainActivity : AppCompatActivity() {
         cb.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(res.resultCode, res.data))
     }
 
+    private val notifLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { /* the service runs either way; this only decides whether its notification is visible */ }
+
     private fun has(p: String) = checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -137,8 +139,22 @@ class MainActivity : AppCompatActivity() {
 
     private fun showError(t: String) { errorText.text = t; errorPanel.visibility = View.VISIBLE }
 
+    private fun setCallActive(active: Boolean) {
+        val svc = Intent(this, CallService::class.java)
+        if (active) {
+            if (Build.VERSION.SDK_INT >= 33 && !has(Manifest.permission.POST_NOTIFICATIONS)) notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            runCatching { androidx.core.content.ContextCompat.startForegroundService(this, svc) }
+        } else stopService(svc)
+    }
+
+    override fun onDestroy() { stopService(Intent(this, CallService::class.java)); super.onDestroy() }
+
     /** Saves a file received over the data channel (blob: downloads do not work in WebView by themselves). */
     inner class Bridge {
+        /** Called by the web client when a call starts or ends; keeps the process alive in the background while active. */
+        @JavascriptInterface
+        fun callState(active: Boolean) { runOnUiThread { setCallActive(active) } }
+
         @JavascriptInterface
         fun save(name: String, mime: String, b64: String) {
             runCatching {

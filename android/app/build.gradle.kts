@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -10,28 +12,32 @@ android {
         applicationId = "app.atomconnect.client"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
         // Default client URL; users can change it in the app (Server settings)
         buildConfigField("String", "DEFAULT_URL", "\"https://atomconnect-client.atomhealth.workers.dev\"")
     }
     buildFeatures { buildConfig = true }
-    // Optional release signing: set ATOM_KEYSTORE, ATOM_KEYSTORE_PASS, ATOM_KEY_ALIAS, ATOM_KEY_PASS
+    // Release signing: android/keystore.properties (gitignored: storeFile, storePassword, keyAlias, keyPassword)
+    // or the ATOM_KEYSTORE / ATOM_KEYSTORE_PASS / ATOM_KEY_ALIAS / ATOM_KEY_PASS environment variables.
+    val ks = Properties().apply {
+        val f = rootProject.file("keystore.properties")
+        if (f.exists()) f.inputStream().use { load(it) }
+    }
+    fun cfg(prop: String, env: String): String? = ks.getProperty(prop) ?: System.getenv(env)
+    val releaseKeystore = cfg("storeFile", "ATOM_KEYSTORE")
     signingConfigs {
-        create("release") {
-            val ks = System.getenv("ATOM_KEYSTORE")
-            if (ks != null) {
-                storeFile = file(ks)
-                storePassword = System.getenv("ATOM_KEYSTORE_PASS")
-                keyAlias = System.getenv("ATOM_KEY_ALIAS")
-                keyPassword = System.getenv("ATOM_KEY_PASS")
-            }
+        if (releaseKeystore != null) create("release") {
+            storeFile = file(releaseKeystore)
+            storePassword = cfg("storePassword", "ATOM_KEYSTORE_PASS")
+            keyAlias = cfg("keyAlias", "ATOM_KEY_ALIAS")
+            keyPassword = cfg("keyPassword", "ATOM_KEY_PASS")
         }
     }
     buildTypes {
         release {
-            isMinifyEnabled = false
-            if (System.getenv("ATOM_KEYSTORE") != null) signingConfig = signingConfigs.getByName("release")
+            isMinifyEnabled = false // WebView JS bridge and no shrink rules yet
+            if (releaseKeystore != null) signingConfig = signingConfigs.getByName("release")
         }
     }
     compileOptions {

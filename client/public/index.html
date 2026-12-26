@@ -420,7 +420,7 @@
 const $ = (id) => document.getElementById(id);
 // Version: bump on each release. Deployed copy also served as /version.json
 // ({"version": "..."}) so open tabs can detect a newer deploy.
-const VERSION = '0.9.27';
+const VERSION = '0.9.28';
 const BUILD = '2026-12-15';
 $('ver').textContent = ' v' + VERSION;
 $('ver').title = `build ${BUILD}`;
@@ -953,6 +953,7 @@ async function leave(fromClose) {
   setUi(false); setStatus('idle');
 }
 function setUi(inCall) {
+  try { window.AtomAndroid && window.AtomAndroid.callState && window.AtomAndroid.callState(!!inCall); } catch (_e) {} // Android app: foreground service while in a call
   $('join').disabled = inCall; $('room').disabled = inCall; $('leave').disabled = !inCall; $('stage').classList.toggle('incall', inCall); document.body.classList.toggle('incall', inCall); if (!inCall) exitFs();
   if (!inCall) { $('mute').classList.remove('off'); $('cam').classList.remove('off'); setChat(false); $('chatBtn').classList.remove('has-new'); }
   wake();
