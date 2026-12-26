@@ -703,7 +703,7 @@
 const $ = (id) => document.getElementById(id);
 // Version: bump on each release. Deployed copy also served as /version.json
 // ({"version": "..."}) so open tabs can detect a newer deploy.
-const VERSION = '0.12.3';
+const VERSION = '0.12.5';
 const BUILD = '2026-12-15';
 $('ver').textContent = ' v' + VERSION;
 $('ver').title = `build ${BUILD}`;
@@ -712,7 +712,13 @@ async function checkVersion() {
   try {
     const r = await fetch('/version.json', { cache: 'no-store' }); if (!r.ok) return;
     const { version } = await r.json();
-    if (version && version !== VERSION) $('update').style.display = 'flex';
+    if (version && version !== VERSION) {
+      // A page left open for days keeps old code, and file transfers between different versions can fail: update by itself when nothing is going on
+      const idle = !stream && !incoming && !outgoing && !xf.size && !serving.size && !document.querySelector('dialog[open]') && !($('hmInput') && $('hmInput').value);
+      let tried = ''; try { tried = sessionStorage.getItem('reloadedFor') || ''; } catch (_e) {}
+      if (idle && tried !== version) { try { sessionStorage.setItem('reloadedFor', version); } catch (_e) {} return location.reload(); }
+      $('update').style.display = 'flex';
+    }
   } catch (_e) {}
 }
 $('reload').onclick = () => location.reload();
@@ -1930,16 +1936,22 @@ async function imgInfo(file) {
 }
 async function sendFiles(peer, files) { for (const f of files) await sendOneFile(peer, f); }
 async function sendOneFile(peer, file) {
-  if (!file.size) return callToast(file.name + ' is empty');
-  if (file.size > ATT_MAX) return callToast(file.name + ' is too large (limit ' + fmtSize(ATT_MAX) + ')');
-  const n = safeName(file.name || 'file'), t = imgType(n) || (/^[\w.+-]+\/[\w.+-]+$/.test(file.type || '') && !/^(text\/html|image\/)/.test(file.type) ? file.type : 'application/octet-stream');
-  const a = { f: randHex(12), n, s: file.size, t };
-  if (imgType(n)) Object.assign(a, await imgInfo(file));
-  if (AT.length + JSON.stringify({ k: 'att', ...a }).length > 1900) delete a.th;
-  await filePut(a.f, file.slice(0, file.size, t));
-  const m = { id: randHex(12), peer, dir: 'out', body: attLabel(a), att: a, have: 1, ts: Date.now(), read: 1, status: 'sending', pname: peerInfo(peer).name };
-  await dbPut(m); addToThread(m); renderHome(); if (openPeer === peer) renderConv();
-  await deliverOut(m);
+  const label = (file && file.name) || 'file';
+  try {
+    if (file.size > ATT_MAX) return callToast(label + ' is too large (limit ' + fmtSize(ATT_MAX) + ')');
+    // Copy the bytes right away: a file from a phone's gallery or camera is only a handle to a content:// uri (its size can read 0 and later reads can fail)
+    let buf; try { buf = await file.arrayBuffer(); } catch (e) { return callToast('Could not read ' + label + ' (' + ((e && e.name) || 'error') + ')'); }
+    if (!buf.byteLength) return callToast(label + ' is empty');
+    if (buf.byteLength > ATT_MAX) return callToast(label + ' is too large (limit ' + fmtSize(ATT_MAX) + ')');
+    const n = safeName(file.name || 'file'), t = imgType(n) || (/^[\w.+-]+\/[\w.+-]+$/.test(file.type || '') && !/^(text\/html|image\/)/.test(file.type) ? file.type : 'application/octet-stream');
+    const data = new Blob([buf], { type: t }), a = { f: randHex(12), n, s: buf.byteLength, t };
+    if (imgType(n)) Object.assign(a, await Promise.race([imgInfo(data), sleep(4000).then(() => null)]));
+    if (AT.length + JSON.stringify({ k: 'att', ...a }).length > 1900) delete a.th;
+    await filePut(a.f, data);
+    const m = { id: randHex(12), peer, dir: 'out', body: attLabel(a), att: a, have: 1, ts: Date.now(), read: 1, status: 'sending', pname: peerInfo(peer).name };
+    await dbPut(m); addToThread(m); renderHome(); if (openPeer === peer) renderConv();
+    await deliverOut(m);
+  } catch (e) { callToast('Could not send ' + label + ': ' + ((e && (e.name || e.message)) || 'error')); }
 }
 
 // ---- one-off WebRTC link for a single transfer (signals through the same /ws rooms as calls; rooms "xf-..." are kept out of call stats)
@@ -1960,6 +1972,8 @@ function xfConnect(room, o) {
       pc = new RTCPeerConnection(ice);
       pc.onicecandidate = (e) => e.candidate && sig({ type: 'ice', candidate: e.candidate, to: peer });
       pc.onconnectionstatechange = () => { if (pc && pc.connectionState === 'failed') fail('connection failed'); };
+      pc.oniceconnectionstatechange = () => { if (pc && o.onStage) o.onStage('ice ' + pc.iceConnectionState); };
+      if (o.onStage) o.onStage('peer');
       if (offerer) o.onChannel(pc.createDataChannel('file'), ctl); else pc.ondatachannel = (e) => o.onChannel(e.channel, ctl);
     };
     sock.onopen = () => { pinger = setInterval(() => sig({ type: 'ping' }), 30000); }; // the room drops silent sockets after 3 minutes
@@ -1981,19 +1995,22 @@ function xfConnect(room, o) {
 }
 
 // sender side: the recipient asked for a file we sent them
-const serving = new Set();
+const serving = new Set(), servedRooms = new Set();
 async function xfServe(peer, o, ts) {
   const f = String(o.f || ''), room = String(o.r || '');
-  if (!/^[\w-]{8,40}$/.test(f) || !/^xf-[a-z0-9]{12,32}$/.test(room) || Date.now() - ts > 10 * 60e3 || serving.has(room) || serving.size >= 4) return;
+  if (!/^[\w-]{8,40}$/.test(f) || !/^xf-[a-z0-9]{12,32}$/.test(room) || Date.now() - ts > 10 * 60e3 || serving.has(room) || servedRooms.has(room) || serving.size >= 4) return;
   const rec = (await dbPeer(peer)).find((m) => m.dir === 'out' && m.att && m.att.f === f); if (!rec) return; // only files we really sent to this person
   serving.add(room);
-  const blob = await fileGet(f), end = () => serving.delete(room);
+  const who = peerInfo(peer).name, end = () => serving.delete(room); let stage = 'waiting for the other device';
+  const blob = await fileGet(f).catch(() => null);
+  callToast(who + ' is downloading ' + rec.att.n);
   xfConnect(room, {
-    waitMs: 45000, onClose: end,
+    waitMs: 60000, onClose: end, onStage: (g) => { stage = g; },
+    onFail: (why) => callToast('Could not send ' + rec.att.n + ' to ' + who + ' (' + (why === 'timeout' ? stage : why) + ')'),
     onChannel: (ch, c) => {
       ch.binaryType = 'arraybuffer';
       ch.onclose = () => c.close();
-      ch.onmessage = (e) => { if (typeof e.data !== 'string') return; try { const k = JSON.parse(e.data).k; if (k === 'ok' || k === 'no') c.close(); } catch (_e) {} };
+      ch.onmessage = (e) => { if (typeof e.data !== 'string') return; try { const k = JSON.parse(e.data).k; if (k === 'ok') servedRooms.add(room); if (k === 'ok' || k === 'no') c.close(); } catch (_e) {} };
       let started = false;
       const start = async () => {
         if (started) return; started = true;
@@ -2010,7 +2027,7 @@ async function xfServe(peer, o, ts) {
             c.touch(60000);
           }
           ch.send(JSON.stringify({ k: 'end' })); c.touch(30000);
-        } catch (_e) { c.close(); }
+        } catch (e) { callToast('Could not read ' + rec.att.n + ' to send it (' + ((e && e.name) || 'error') + ')'); c.close(); }
       };
       c.touch(60000);
       ch.onopen = start;
@@ -2027,9 +2044,11 @@ function xfRequest(m) {
   xf.set(f, job); paintAtt(f);
   const fail = (why) => { if (xf.get(f) !== job) return; job.st = 'fail'; job.msg = why; paintAtt(f); };
   let chunks = [], got = 0, finished = false, lastT = 0;
+  let stage = 'waiting';
   job.ctl = xfConnect(room, {
     waitMs: 5 * 60e3,
-    onFail: (why) => fail(why === 'timeout' ? (job.st === 'recv' ? 'Transfer stalled' : job.name + ' did not respond. They need to be online') : why),
+    onStage: (g) => { stage = g; if (g === 'peer' && job.st === 'wait') { job.st = 'link'; job.ctl && job.ctl.touch(30000); paintAtt(f); } },
+    onFail: (why) => fail(why === 'timeout' ? (job.st === 'recv' ? 'Transfer stalled' : job.st === 'link' ? 'Could not connect to ' + job.name + ' (' + stage + ')' : job.name + ' did not respond. They need to be online') : why),
     onChannel: (ch, c) => {
       ch.binaryType = 'arraybuffer';
       ch.onclose = () => { if (!finished) { c.close(); fail('Connection lost'); } };
@@ -2058,8 +2077,10 @@ function xfRequest(m) {
       };
     },
   });
-  authed('/messages', { body: { id: randHex(12), to: m.peer, body: AT + JSON.stringify({ k: 'get', f, r: room }) } })
-    .catch((e) => { if (xf.get(f) === job) { job.ctl.close(); fail(e.message || 'Could not reach the server'); } });
+  const ask = () => authed('/messages', { body: { id: randHex(12), to: m.peer, body: AT + JSON.stringify({ k: 'get', f, r: room }) } });
+  ask().catch((e) => { if (xf.get(f) === job) { job.ctl.close(); fail(e.message || 'Could not reach the server'); } });
+  // the request can be missed (the sender's socket was reconnecting, the app was asleep): ask again while nobody has joined the room
+  [15e3, 45e3, 90e3, 180e3].forEach((d) => setTimeout(() => { if (xf.get(f) === job && job.st === 'wait') ask().catch(() => {}); }, d));
 }
 function xfCancel(f) { const j = xf.get(f); if (!j) return; xf.delete(f); try { j.ctl && j.ctl.close(); } catch (_e) {} paintAtt(f); }
 
@@ -2118,8 +2139,8 @@ function paintAtt(f) {
   const r = attNodes.get(f); if (!r || !r.box.isConnected) return;
   const a = r.m.att, job = xf.get(f), have = !!(r.m.have || r.m.dir === 'out'), pct = job && job.st === 'recv' ? Math.min(100, Math.round((job.got / a.s) * 100)) : 0;
   const state = have ? 'have' : job ? job.st : 'idle';
-  const txt = state === 'wait' ? 'Waiting for ' + job.name + '\u2026' : state === 'recv' ? pct + '%' + (r.img ? '' : ' \u00b7 ' + fmtSize(job.got) + ' of ' + fmtSize(a.s)) : state === 'fail' ? job.msg || 'Failed' : fmtSize(a.s);
-  const go = () => { if (state === 'wait' || state === 'recv') xfCancel(f); else if (state === 'idle' || state === 'fail') xfRequest(r.m); };
+  const txt = state === 'wait' ? 'Waiting for ' + job.name + '\u2026' : state === 'link' ? 'Connecting to ' + job.name + '\u2026' : state === 'recv' ? pct + '%' + (r.img ? '' : ' \u00b7 ' + fmtSize(job.got) + ' of ' + fmtSize(a.s)) : state === 'fail' ? job.msg || 'Failed' : fmtSize(a.s);
+  const go = () => { if (state === 'wait' || state === 'link' || state === 'recv') xfCancel(f); else if (state === 'idle' || state === 'fail') xfRequest(r.m); };
   if (r.img) {
     const showPic = have && !r.broken;
     r.pic.hidden = !showPic; r.ov.hidden = showPic;
@@ -2131,11 +2152,11 @@ function paintAtt(f) {
     }
     r.ov.replaceChildren();
     if (state === 'have') { r.ov.append(el('span', null, 'Cannot show this image')); r.box.onclick = null; return; }
-    const spin = state === 'wait' || state === 'recv', ic = el('span', spin ? 'asp' : 'aic2'); if (!spin) ic.innerHTML = IC.down;
+    const spin = state === 'wait' || state === 'link' || state === 'recv', ic = el('span', spin ? 'asp' : 'aic2'); if (!spin) ic.innerHTML = IC.down;
     r.ov.append(ic, el('span', 'atx', txt));
     if (state === 'idle') r.ov.append(el('span', 'asz', 'Tap to download'));
     if (state === 'fail') r.ov.append(el('span', 'asz', 'Tap to retry'));
-    if (state === 'wait' || state === 'recv') { const b = el('div', 'abar'), i = el('i'); i.style.width = pct + '%'; b.append(i); r.ov.append(b, el('span', 'asz', 'Tap to cancel')); }
+    if (state === 'wait' || state === 'link' || state === 'recv') { const b = el('div', 'abar'), i = el('i'); i.style.width = pct + '%'; b.append(i); r.ov.append(b, el('span', 'asz', 'Tap to cancel')); }
     r.box.onclick = go; return;
   }
   r.sub.textContent = txt; r.sub.classList.toggle('bad', state === 'fail');
@@ -2299,7 +2320,7 @@ $('hmAttach').onclick = () => {
   m.append(item(IC.camera, 'Take photo', 'hmCam'), item(IC.image, 'Photo library', 'hmPic'), item(IC.file, 'File', 'hmFile'));
   $('hmForm').append(m); document.addEventListener('pointerdown', attMenuOff, true);
 };
-const attachChosen = (e) => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length && openPeer) sendFiles(openPeer, fs); };
+const attachChosen = (e) => { const fs = [...e.target.files]; e.target.value = ''; if (!fs.length) return; if (openPeer) sendFiles(openPeer, fs); else callToast('Open a chat first'); };
 ['hmFile', 'hmCam', 'hmPic'].forEach((i) => { $(i).onchange = attachChosen; });
 $('hmInput').addEventListener('paste', (e) => { const fs = [...((e.clipboardData && e.clipboardData.files) || [])]; if (fs.length && openPeer) { e.preventDefault(); sendFiles(openPeer, fs); } });
 { let depth = 0; const conv = $('hmConv'), has = (e) => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
