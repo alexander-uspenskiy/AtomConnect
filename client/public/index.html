@@ -149,6 +149,7 @@
   #settings select option { background:var(--surface); color:var(--fg); }
   #settings .foot { padding:8px 12px 6px; font-size:11px; color:var(--mute); }
   #settings.open { display:block; }
+  #settings .pv { flex:none; width:32px; height:32px; min-height:0; padding:0; border-radius:50%; font-size:12px; line-height:1; }
   #settings .sw { grid-template-columns:32px 1fr auto; cursor:pointer; padding-top:2px; margin-top:-6px; }
   #settings .sw .ic { grid-row:auto; }
   #settings .tg { position:relative; width:42px; height:24px; }
@@ -582,6 +583,7 @@
   <div id="acIn" style="display:none">
     <div class="prof"><div class="bigav" id="acAv"></div><div style="min-width:0"><div class="nm" id="acName"></div><div class="st"><i></i><span id="acPres">Connecting...</span></div></div></div>
     <div class="idrow"><div><div class="lbl">Your ID: share it so people can add you</div><div class="big" id="idShow"></div></div><button id="idCopy" class="secondary">Copy</button></div>
+    <div class="acts2"><button id="acSounds" class="secondary" type="button">Sounds and devices&hellip;</button></div>
     <hr>
     <p><b>Your devices</b></p>
     <div id="acDevices"></div>
@@ -649,6 +651,9 @@
     <div class="sh"><span>Layout</span></div>
     <label class="row"><span class="ic"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><rect x="12" y="10" width="8" height="5" rx="1"/></svg></span><span class="lbl">Self view size</span><select id="selSize"><option value="s">Small</option><option value="m">Medium</option><option value="l">Large</option><option value="h">Hidden</option></select></label>
     <label class="row sw" id="pipWrap" style="display:none"><span class="ic"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><rect x="11" y="12" width="9" height="6" rx="1" fill="currentColor"/></svg></span><span class="lbl">Picture-in-picture (peer video)</span><button type="button" id="pip" class="secondary">Pop out</button></label>
+    <div class="sh"><span>Sounds</span></div>
+    <div class="row"><span class="ic"><svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0112 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 003.4 0"/></svg></span><label class="lbl" for="selRing">Call ringtone</label><span class="range"><select id="selRing"></select><button type="button" class="secondary pv" id="pvRing" aria-label="Play ringtone" title="Play">&#9654;</button></span></div>
+    <div class="row"><span class="ic"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg></span><label class="lbl" for="selMsgSnd">Message sound</label><span class="range"><select id="selMsgSnd"></select><button type="button" class="secondary pv" id="pvMsg" aria-label="Play message sound" title="Play">&#9654;</button></span></div>
     <div class="foot">Changes apply instantly, also during a call.</div>
   </div>
 </header>
@@ -724,7 +729,7 @@
 const $ = (id) => document.getElementById(id);
 // Version: bump on each release. Deployed copy also served as /version.json
 // ({"version": "..."}) so open tabs can detect a newer deploy.
-const VERSION = '0.12.8';
+const VERSION = '0.12.9';
 const BUILD = '2026-12-26';
 $('ver').textContent = ' v' + VERSION;
 // The "Get the app" links lead to the download page, which picks Android, iPhone, Windows or Mac for the visitor; pointless inside the apps themselves
@@ -929,14 +934,45 @@ function setupChannel(ch) {
 // The AudioContext is created on the Join click (browsers only allow sound after a gesture).
 let audioCtx = null, lastBeep = 0;
 function prepSound() { try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume(); } catch (_e) {} }
+// ---- Sounds: everything is synthesised with Web Audio, so the same choices sound the same on web, desktop and in the mobile apps ----
+// note = [frequency Hz, start s, length s, wave, peak gain, bell?]; a bell adds an inharmonic overtone
+const N = { C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99, A5: 880, B5: 987.77, C6: 1046.5, D6: 1174.66, E6: 1318.51, G6: 1567.98, A4: 440, E4: 329.63, G4: 392, C4: 261.63 };
+const RINGS = {
+  classic: { name: 'Classic beep', period: 1800, notes: [[440, 0, 0.4, 'sine', 0.15]] },
+  chime: { name: 'Chime', period: 2400, notes: [[N.C6, 0, 0.7, 'sine', 0.14], [N.E6, 0.18, 0.7, 'sine', 0.14], [N.G6, 0.36, 0.9, 'sine', 0.14]] },
+  marimba: { name: 'Marimba', period: 2000, notes: [[N.E5, 0, 0.35, 'triangle', 0.22], [N.G5, 0.16, 0.35, 'triangle', 0.22], [N.C6, 0.32, 0.45, 'triangle', 0.22], [N.G5, 0.6, 0.35, 'triangle', 0.18], [N.C6, 0.76, 0.5, 'triangle', 0.22]] },
+  bells: { name: 'Bells', period: 2800, notes: [[N.G5, 0, 1.2, 'sine', 0.12, 1], [N.C6, 0.5, 1.2, 'sine', 0.12, 1], [N.E6, 1.0, 1.4, 'sine', 0.12, 1]] },
+  digital: { name: 'Digital', period: 1600, notes: [[880, 0, 0.12, 'square', 0.09], [660, 0.16, 0.12, 'square', 0.09], [880, 0.4, 0.12, 'square', 0.09], [660, 0.56, 0.12, 'square', 0.09]] },
+  pulse: { name: 'Soft pulse', period: 1800, notes: [[N.A4, 0, 0.45, 'sine', 0.18], [N.A4, 0.5, 0.45, 'sine', 0.18], [N.E5, 1.0, 0.6, 'sine', 0.18]] },
+  melody: { name: 'Melody', period: 3200, notes: [[N.C5, 0, 0.3, 'triangle', 0.2], [N.E5, 0.3, 0.3, 'triangle', 0.2], [N.G5, 0.6, 0.3, 'triangle', 0.2], [N.A5, 0.9, 0.3, 'triangle', 0.2], [N.G5, 1.2, 0.6, 'triangle', 0.2], [N.E5, 1.9, 0.3, 'triangle', 0.2], [N.C5, 2.2, 0.7, 'triangle', 0.2]] },
+  retro: { name: 'Retro phone', period: 2600, notes: [...Array(8)].flatMap((_, i) => [[1400, i * 0.1, 0.05, 'square', 0.07], [1000, i * 0.1 + 0.05, 0.05, 'square', 0.07]]) },
+  silent: { name: 'Silent (vibrate only)', period: 3000, notes: [] },
+};
+const MSG_SOUNDS = {
+  ding: { name: 'Ding', notes: [[880, 0, 0.22, 'sine', 0.06], [1175, 0.09, 0.13, 'sine', 0.06]] },
+  pop: { name: 'Pop', notes: [[620, 0, 0.08, 'sine', 0.14], [310, 0.02, 0.1, 'sine', 0.1]] },
+  drop: { name: 'Drop', notes: [[1318, 0, 0.12, 'sine', 0.07], [880, 0.1, 0.25, 'sine', 0.07]] },
+  knock: { name: 'Knock', notes: [[180, 0, 0.09, 'triangle', 0.3], [170, 0.13, 0.11, 'triangle', 0.3]] },
+  harp: { name: 'Harp', notes: [[N.C6, 0, 0.5, 'sine', 0.06, 1], [N.E6, 0.07, 0.5, 'sine', 0.06, 1], [N.G6, 0.14, 0.6, 'sine', 0.06, 1]] },
+  none: { name: 'Off', notes: [] },
+};
+function playNotes(ctx, notes, vol = 1) {
+  const t0 = ctx.currentTime + 0.02;
+  for (const [f, at, len, wave, peak, bell] of notes) {
+    const parts = bell ? [[f, 1], [f * 2.76, 0.35]] : [[f, 1]];
+    for (const [hz, k] of parts) {
+      const o = ctx.createOscillator(), g = ctx.createGain(), a = t0 + at;
+      o.type = wave; o.frequency.setValueAtTime(hz, a);
+      g.gain.setValueAtTime(0.0001, a); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak * k * vol), a + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, a + len);
+      o.connect(g).connect(ctx.destination); o.start(a); o.stop(a + len + 0.03);
+    }
+  }
+}
+const ringId = () => (RINGS[store.get('ringSound')] ? store.get('ringSound') : 'classic');
+const msgSndId = () => (MSG_SOUNDS[store.get('msgSound')] ? store.get('msgSound') : 'ding');
 function beep() {
   const now = Date.now(); if (!audioCtx || now - lastBeep < 800) return; lastBeep = now;
-  try {
-    const t = audioCtx.currentTime, o = audioCtx.createOscillator(), g = audioCtx.createGain();
-    o.type = 'sine'; o.frequency.setValueAtTime(880, t); o.frequency.setValueAtTime(1175, t + 0.09); // two quick rising notes
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.06, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2); // peak 6%: audible, not loud
-    o.connect(g).connect(audioCtx.destination); o.start(t); o.stop(t + 0.22);
-  } catch (_e) {}
+  try { playNotes(audioCtx, MSG_SOUNDS[msgSndId()].notes); } catch (_e) {}
 }
 function notifyNew(sound = true) {
   const seen = chatOpen() && document.hasFocus();
@@ -1338,6 +1374,15 @@ const audioConstraints = () => { const id = store.get('micId'); return Object.as
 const videoConstraints = () => { const id = store.get('camId'); return Object.assign({ width: { ideal: QDIM().w }, height: { ideal: QDIM().h }, frameRate: { ideal: lite() ? 15 : 30 } }, id ? { deviceId: { exact: id } } : isTouch ? { facingMode: { ideal: facing } } : {}); };
 $('gearBtn').onclick = $('settingsBtn').onclick = (e) => { e.stopPropagation(); $('settings').classList.toggle('open'); refreshDevices(); };
 $('settingsClose').onclick = () => $('settings').classList.remove('open');
+$('acSounds').onclick = () => { if ($('idDlg').open) $('idDlg').close(); setTimeout(() => { $('settings').classList.add('open'); refreshDevices(); }, 50); };
+{ // sound pickers: a change is previewed at once; the choice is kept on this device
+  const fill = (sel, list, cur) => { for (const [id, v] of Object.entries(list)) sel.append(new Option(v.name, id)); sel.value = cur; };
+  fill($('selRing'), RINGS, ringId()); fill($('selMsgSnd'), MSG_SOUNDS, msgSndId());
+  const preview = (notes) => { prepSound(); try { if (audioCtx) playNotes(audioCtx, notes); } catch (_e) {} };
+  $('selRing').onchange = (e) => { store.set('ringSound', e.target.value); preview(RINGS[ringId()].notes); };
+  $('selMsgSnd').onchange = (e) => { store.set('msgSound', e.target.value); preview(MSG_SOUNDS[msgSndId()].notes); };
+  $('pvRing').onclick = () => preview(RINGS[ringId()].notes); $('pvMsg').onclick = () => preview(MSG_SOUNDS[msgSndId()].notes);
+}
 document.addEventListener('click', (e) => { if (!$('settings').contains(e.target)) $('settings').classList.remove('open'); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('settings').classList.remove('open'); });
 async function refreshDevices() {
@@ -1738,8 +1783,8 @@ function startRing() {
   stopRing();
   try {
     ringCtx = new (window.AudioContext || window.webkitAudioContext)();
-    const beep = () => { const o = ringCtx.createOscillator(), g = ringCtx.createGain(); o.frequency.value = 440; g.gain.value = 0.15; o.connect(g); g.connect(ringCtx.destination); o.start(); o.stop(ringCtx.currentTime + 0.4); };
-    beep(); ringTimer = setInterval(beep, 1800);
+    const r = RINGS[ringId()], once = () => { try { playNotes(ringCtx, r.notes); } catch (_e) {} };
+    once(); ringTimer = setInterval(once, r.period);
   } catch (_e) {}
   try { navigator.vibrate && navigator.vibrate([400, 200, 400, 200, 400]); } catch (_e) {}
 }
