@@ -16,8 +16,8 @@ android {
         applicationId = "app.atomconnect.client"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "0.3.3"
+        versionCode = 7
+        versionName = "0.4.0"
         // Default client URL; users can change it in the app (Server settings)
         buildConfigField("String", "DEFAULT_URL", "\"https://atomconnect-client.atomhealth.workers.dev\"")
     }

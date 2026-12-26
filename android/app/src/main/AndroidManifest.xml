@@ -73,6 +73,15 @@
             android:turnScreenOn="true"
             android:theme="@style/Theme.Atom" />
 
+        <!-- Lets other apps read a received file we hand them (open with / share), from cache/shared only -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
+        </provider>
+
         <activity
             android:name=".SettingsActivity"
             android:exported="true"

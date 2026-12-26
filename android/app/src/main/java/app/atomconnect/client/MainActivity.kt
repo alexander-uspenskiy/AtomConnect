@@ -2,6 +2,7 @@ package app.atomconnect.client
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.content.ActivityNotFoundException
 import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -52,6 +53,34 @@ class MainActivity : AppCompatActivity() {
         val cb = fileCallback ?: return@registerForActivityResult
         fileCallback = null
         cb.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(res.resultCode, res.data))
+    }
+
+    // Photo library (system photo picker, no permission needed) and camera, for <input type=file accept="image/*" [capture]>
+    private val pickLauncher = registerForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(20)) { uris ->
+        val cb = fileCallback ?: return@registerForActivityResult
+        fileCallback = null
+        cb.onReceiveValue(if (uris.isEmpty()) null else uris.toTypedArray())
+    }
+    private var cameraUri: Uri? = null
+    private val cameraLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        val cb = fileCallback ?: return@registerForActivityResult
+        fileCallback = null
+        cb.onReceiveValue(if (res.resultCode == RESULT_OK) cameraUri?.let { arrayOf(it) } else null)
+    }
+    private val cameraPermLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) startCamera() else { fileCallback?.onReceiveValue(null); fileCallback = null; toast("Allow the camera in Settings to take photos") }
+    }
+
+    private fun startCamera() {
+        // the manifest declares CAMERA, so the capture intent only works once the permission is granted
+        if (!has(Manifest.permission.CAMERA)) { cameraPermLauncher.launch(Manifest.permission.CAMERA); return }
+        val dir = java.io.File(cacheDir, "camera").apply { deleteRecursively(); mkdirs() }
+        val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.files", java.io.File(dir, "photo-${System.currentTimeMillis()}.jpg"))
+        cameraUri = uri
+        try {
+            cameraLauncher.launch(Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, uri)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION))
+        } catch (_: ActivityNotFoundException) { fileCallback?.onReceiveValue(null); fileCallback = null; toast("No camera app found") }
     }
 
     private val notifLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { /* the service runs either way; this only decides whether its notification is visible */ }
@@ -125,7 +154,18 @@ class MainActivity : AppCompatActivity() {
             }
             override fun onShowFileChooser(w: WebView, cb: ValueCallback<Array<Uri>>, p: FileChooserParams): Boolean {
                 fileCallback?.onReceiveValue(null); fileCallback = cb
-                return runCatching { fileLauncher.launch(p.createIntent()); true }.getOrElse { fileCallback = null; false }
+                val types = p.acceptTypes.filter { it.isNotBlank() }
+                val media = types.isNotEmpty() && types.all { it.startsWith("image/") || it.startsWith("video/") }
+                val imagesOnly = media && types.all { it.startsWith("image/") }
+                return runCatching {
+                    when {
+                        p.isCaptureEnabled && imagesOnly -> startCamera()
+                        media -> pickLauncher.launch(androidx.activity.result.PickVisualMediaRequest(
+                            if (imagesOnly) ActivityResultContracts.PickVisualMedia.ImageOnly else ActivityResultContracts.PickVisualMedia.ImageAndVideo))
+                        else -> fileLauncher.launch(p.createIntent())
+                    }
+                    true
+                }.getOrElse { fileCallback = null; false }
             }
         }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -214,20 +254,85 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun callState(active: Boolean) { runOnUiThread { setCallActive(active) } }
 
+        /** Old entry point (the blob: download hook): saves to Downloads. */
         @JavascriptInterface
-        fun save(name: String, mime: String, b64: String) {
+        fun save(name: String, mime: String, b64: String) = file("save", name, mime, b64)
+
+        /**
+         * Hands a received attachment to the system. action: "photo" = save an image to the gallery (Pictures/AtomConnect),
+         * "save" = Downloads, "open" = view in another app, "share" = share sheet. Runs on the WebView's bridge thread.
+         */
+        @JavascriptInterface
+        fun file(action: String, name: String, mime: String, b64: String) {
             runCatching {
                 val safe = name.replace(Regex("[\\\\/:*?\"<>|\\u0000-\\u001f]"), "_").take(120).ifEmpty { "file" }
-                val v = ContentValues().apply {
-                    put(MediaStore.Downloads.DISPLAY_NAME, safe)
-                    put(MediaStore.Downloads.MIME_TYPE, mime.ifEmpty { "application/octet-stream" })
-                    put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                val type = mimeFor(safe, mime)
+                val bytes = Base64.decode(b64, Base64.DEFAULT)
+                when {
+                    action == "photo" && type.startsWith("image/") && Build.VERSION.SDK_INT >= 29 -> savePhoto(safe, type, bytes)
+                    action == "open" -> viewFile(safe, type, bytes)
+                    action == "share" || action == "photo" -> shareFile(safe, type, bytes) // before Android 10 there is no permission-free gallery write
+                    else -> saveDownload(safe, type, bytes)
                 }
-                val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v)!!
-                contentResolver.openOutputStream(uri)!!.use { it.write(Base64.decode(b64, Base64.DEFAULT)) }
-                runOnUiThread { Toast.makeText(this@MainActivity, "Saved $safe to Downloads", Toast.LENGTH_SHORT).show() }
-            }.onFailure { runOnUiThread { Toast.makeText(this@MainActivity, "Save failed: ${it.message}", Toast.LENGTH_LONG).show() } }
+            }.onFailure { toast("Failed: ${it.message}", true) }
         }
+    }
+
+    private fun toast(msg: String, long: Boolean = false) =
+        runOnUiThread { Toast.makeText(this, msg, if (long) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show() }
+
+    private fun mimeFor(name: String, mime: String): String {
+        if (mime.isNotEmpty() && mime != "application/octet-stream") return mime
+        val ext = name.substringAfterLast('.', "").lowercase()
+        return MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "application/octet-stream"
+    }
+
+    private fun saveDownload(name: String, mime: String, bytes: ByteArray) {
+        val v = ContentValues().apply {
+            put(MediaStore.Downloads.DISPLAY_NAME, name)
+            put(MediaStore.Downloads.MIME_TYPE, mime)
+            put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+        }
+        val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v)!!
+        contentResolver.openOutputStream(uri)!!.use { it.write(bytes) }
+        toast("Saved $name to Downloads")
+    }
+
+    private fun savePhoto(name: String, mime: String, bytes: ByteArray) {
+        val v = ContentValues().apply {
+            put(MediaStore.Images.Media.DISPLAY_NAME, name)
+            put(MediaStore.Images.Media.MIME_TYPE, mime)
+            put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/AtomConnect")
+            put(MediaStore.Images.Media.IS_PENDING, 1)
+        }
+        val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v)!!
+        try {
+            contentResolver.openOutputStream(uri)!!.use { it.write(bytes) }
+            contentResolver.update(uri, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null)
+        } catch (e: Exception) { contentResolver.delete(uri, null, null); throw e }
+        toast("Saved to gallery (Pictures/AtomConnect)")
+    }
+
+    /** Writes the bytes to the app cache and returns a content:// uri other apps may read (see res/xml/file_paths.xml). */
+    private fun cacheUri(name: String, bytes: ByteArray): Uri {
+        val dir = java.io.File(cacheDir, "shared").apply { deleteRecursively(); mkdirs() }
+        val f = java.io.File(dir, name).apply { writeBytes(bytes) }
+        return androidx.core.content.FileProvider.getUriForFile(this, "$packageName.files", f)
+    }
+
+    private fun viewFile(name: String, mime: String, bytes: ByteArray) {
+        val uri = cacheUri(name, bytes)
+        val i = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        runOnUiThread {
+            try { startActivity(Intent.createChooser(i, name)) }
+            catch (_: ActivityNotFoundException) { toast("No app can open this file. Use Save instead", true) }
+        }
+    }
+
+    private fun shareFile(name: String, mime: String, bytes: ByteArray) {
+        val uri = cacheUri(name, bytes)
+        val i = Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        runOnUiThread { startActivity(Intent.createChooser(i, name)) }
     }
 
     companion object {

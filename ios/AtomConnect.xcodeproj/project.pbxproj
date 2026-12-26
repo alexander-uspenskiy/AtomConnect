@@ -141,6 +141,7 @@
 				INFOPLIST_FILE = AtomConnect/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = AtomConnect;
 				INFOPLIST_KEY_NSCameraUsageDescription = "AtomConnect uses the camera for video calls.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "AtomConnect saves photos you receive to your library.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "AtomConnect uses the microphone for voice and video calls.";
 				INFOPLIST_KEY_UIBackgroundModes = audio;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -166,6 +167,7 @@
 				INFOPLIST_FILE = AtomConnect/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = AtomConnect;
 				INFOPLIST_KEY_NSCameraUsageDescription = "AtomConnect uses the camera for video calls.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "AtomConnect saves photos you receive to your library.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "AtomConnect uses the microphone for voice and video calls.";
 				INFOPLIST_KEY_UIBackgroundModes = audio;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;

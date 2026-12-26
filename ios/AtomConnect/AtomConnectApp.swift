@@ -1,4 +1,5 @@
 import SwiftUI
+import QuickLook
 
 @main
 struct AtomConnectApp: App {
@@ -20,6 +21,7 @@ struct AtomConnectApp: App {
             }
             .sheet(isPresented: $model.showSettings) { SettingsView(model: model) }
             .sheet(item: $model.shareFile) { ShareSheet(url: $0.url) }
+            .sheet(item: $model.previewFile) { f in QuickLookView(url: f.url) }
             .onOpenURL { url in
                 // atomconnect://join/<room>
                 let room = url.lastPathComponent
@@ -69,4 +71,23 @@ struct ShareSheet: UIViewControllerRepresentable {
     let url: URL
     func makeUIViewController(context: Context) -> UIActivityViewController { UIActivityViewController(activityItems: [url], applicationActivities: nil) }
     func updateUIViewController(_ vc: UIActivityViewController, context: Context) {}
+}
+
+/// In-app preview of a received file (PDF, Office documents, images, text, audio, video) with Quick Look's own share button.
+struct QuickLookView: UIViewControllerRepresentable {
+    let url: URL
+    @Environment(\.dismiss) private var dismiss
+    func makeCoordinator() -> Coordinator { Coordinator(url) }
+    func makeUIViewController(context: Context) -> UINavigationController {
+        let q = QLPreviewController(); q.dataSource = context.coordinator
+        q.navigationItem.leftBarButtonItem = UIBarButtonItem(systemItem: .done, primaryAction: UIAction { _ in dismiss() })
+        return UINavigationController(rootViewController: q)
+    }
+    func updateUIViewController(_ vc: UINavigationController, context: Context) {}
+    final class Coordinator: NSObject, QLPreviewControllerDataSource {
+        let url: URL
+        init(_ url: URL) { self.url = url }
+        func numberOfPreviewItems(in c: QLPreviewController) -> Int { 1 }
+        func previewController(_ c: QLPreviewController, previewItemAt i: Int) -> QLPreviewItem { url as NSURL }
+    }
 }

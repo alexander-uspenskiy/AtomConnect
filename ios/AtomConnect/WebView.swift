@@ -2,6 +2,8 @@ import SwiftUI
 import WebKit
 import AVFoundation
 import UserNotifications
+import Photos
+import QuickLook
 
 struct SharedFile: Identifiable { let id = UUID(); let url: URL }
 
@@ -9,6 +11,7 @@ final class WebModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
     @Published var error: String?
     @Published var showSettings = false
     @Published var shareFile: SharedFile?
+    @Published var previewFile: SharedFile?
     let web: WKWebView
 
     private static let downloadHook = """
@@ -51,7 +54,7 @@ final class WebModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
         cfg.allowsInlineMediaPlayback = true
         cfg.mediaTypesRequiringUserActionForPlayback = []
         cfg.allowsPictureInPictureMediaPlayback = true
-        cfg.applicationNameForUserAgent = "AtomConnectiOS/1.0"
+        cfg.applicationNameForUserAgent = "AtomConnectiOS/1.1"
         web = WKWebView(frame: .zero, configuration: cfg)
         super.init()
         cfg.userContentController.add(self, name: "save")
@@ -121,8 +124,36 @@ final class WebModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
         guard let b = m.body as? [String: Any], let data = Data(base64Encoded: (b["data"] as? String) ?? "") else { return }
         var name = ((b["name"] as? String) ?? "file").components(separatedBy: CharacterSet(charactersIn: "/\\:")).last ?? "file"
         name = name.trimmingCharacters(in: .whitespaces); if name.isEmpty || name.hasPrefix(".") { name = "file" }
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
-        do { try data.write(to: url); DispatchQueue.main.async { self.shareFile = SharedFile(url: url) } } catch {}
+        // action: "photo" = Photos, "open" = Quick Look, anything else (the old blob: download hook sends none) = share sheet / Save to Files
+        switch (b["action"] as? String) ?? "share" {
+        case "photo": savePhoto(data, name)
+        case "open": if let url = writeTemp(data, name) { DispatchQueue.main.async { self.previewFile = SharedFile(url: url) } }
+        default: if let url = writeTemp(data, name) { DispatchQueue.main.async { self.shareFile = SharedFile(url: url) } }
+        }
+    }
+
+    /// One folder per file so equal names never collide and Quick Look / the share sheet show the real name.
+    private func writeTemp(_ data: Data, _ name: String) -> URL? {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        do { try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true); let url = dir.appendingPathComponent(name); try data.write(to: url); return url }
+        catch { toast("Could not prepare the file", "info"); return nil }
+    }
+
+    /// Add-only access: the app can put an image into Photos but never reads the library.
+    private func savePhoto(_ data: Data, _ name: String) {
+        PHPhotoLibrary.requestAuthorization(for: .addOnly) { st in
+            guard st == .authorized || st == .limited else { return self.toast("Allow Photos access in Settings to save images", "info") }
+            PHPhotoLibrary.shared().performChanges({
+                let req = PHAssetCreationRequest.forAsset(), opt = PHAssetResourceCreationOptions()
+                opt.originalFilename = name
+                req.addResource(with: .photo, data: data, options: opt)
+            }) { ok, _ in self.toast(ok ? "Saved to Photos" : "Could not save the image", ok ? "ok" : "info") }
+        }
+    }
+
+    /// Shows a message in the web page's own toast.
+    func toast(_ text: String, _ kind: String) {
+        DispatchQueue.main.async { self.web.evaluateJavaScript("window.atomToast&&atomToast('\(text.replacingOccurrences(of: "'", with: "\\'"))','\(kind)')") }
     }
 }
 

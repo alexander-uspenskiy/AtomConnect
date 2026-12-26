@@ -20,6 +20,7 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: AtomConnect
         INFOPLIST_KEY_NSCameraUsageDescription: AtomConnect uses the camera for video calls.
+        INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: AtomConnect saves photos you receive to your library.
         INFOPLIST_KEY_NSMicrophoneUsageDescription: AtomConnect uses the microphone for voice and video calls.
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
