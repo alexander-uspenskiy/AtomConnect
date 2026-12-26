@@ -369,6 +369,21 @@
   .hmt { flex:1; min-width:0; } .hmt h2 { display:block; } .hmt small { display:block; font-size:12px; color:var(--mute); margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   #hmEmpty .ico { width:64px; height:64px; margin:0 auto 12px; border-radius:50%; background:var(--surface2); display:grid; place-items:center; color:var(--accent); }
   #hmEmpty button { margin-top:14px; padding:12px 22px; border-radius:999px; }
+  /* waiting / ringing screen shown until the first remote frame arrives */
+  #wait { position:absolute; inset:0; z-index:1; display:none; flex-direction:column; align-items:center; justify-content:center; gap:8px; text-align:center; padding:24px 24px 120px; color:#fff;
+          background:radial-gradient(120% 80% at 50% 28%, #11524c 0%, #0b1a1c 55%, #06090b 100%); }
+  .stage.incall:not(.live) #wait { display:flex; }
+  #wait .pulse { position:relative; width:120px; height:120px; margin-bottom:18px; }
+  #wait .pulse i { position:absolute; inset:0; border-radius:50%; border:2px solid #2dd4bf; opacity:0; animation:wring 2.6s ease-out infinite; }
+  #wait .pulse i:nth-child(2) { animation-delay:1.3s; }
+  #wait .pav { position:absolute; inset:16px; border-radius:50%; background:#2dd4bf; color:#042f2e; display:grid; place-items:center; font:700 40px ui-sans-serif,system-ui,sans-serif; text-transform:uppercase; box-shadow:0 8px 30px #0008; }
+  #wait .pav svg { width:44px; height:44px; }
+  @keyframes wring { 0% { transform:scale(.72); opacity:.65; } 100% { transform:scale(1.4); opacity:0; } }
+  #wait h3 { margin:0; font-size:22px; font-weight:650; max-width:100%; overflow-wrap:anywhere; }
+  #wait p { margin:0; color:#ffffffb0; font-size:14px; max-width:300px; line-height:1.45; }
+  #wait button { margin-top:16px; border-radius:999px; padding:11px 22px; background:#ffffff1f; color:#fff; border:1px solid #ffffff38; backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); }
+  @media (prefers-reduced-motion:reduce) { #wait .pulse i { animation:none; opacity:.25; } }
+  @media (max-width:430px) { .controls { gap:4px; padding:8px; max-width:calc(100% - 8px); } .rbtn { width:40px; height:40px; } .rbtn.leave { width:54px; } .rbtn svg { width:20px; height:20px; } }
   @keyframes sheetIn { from { transform:translateY(40px); opacity:.4; } to { transform:none; opacity:1; } }
   @media (max-width:800px) {
     header { flex-wrap:nowrap; }
@@ -506,7 +521,7 @@
 </header>
 
 <div class="stage" id="stage">
-  <video id="remote" autoplay playsinline></video>
+  <video id="remote" autoplay playsinline poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></video>
   <div id="hmWrap" aria-label="Chats">
     <div id="hmList">
       <div class="hmh"><div class="hmt"><h2>Chats</h2><small id="hmWho"></small></div><button id="hmContacts" class="secondary">+ Add contact</button></div>
@@ -521,6 +536,7 @@
     </div>
   </div>
 
+  <div id="wait" aria-live="polite"><div class="pulse"><i></i><i></i><div class="pav" id="waitAv"></div></div><h3 id="waitTitle">Waiting for someone to join</h3><p id="waitSub"></p><button id="waitInvite" class="secondary" hidden>Copy invite link</button></div>
   <div id="empty"><div class="wel"><img src="/favicon.svg" alt="" width="64" height="64"><h2>AtomConnect</h2><p>Video calls and chat that just work. Enter a room id above and press Join: no account needed.</p><div id="acTip"><button id="acTipBtn">Sign in or create account</button><span>An account gives you one ID on every device, a contact book and direct calls.</span></div></div></div>
   <video id="local" data-pos="br" autoplay playsinline muted></video>
   <div id="stats"></div>
@@ -569,7 +585,7 @@
 const $ = (id) => document.getElementById(id);
 // Version: bump on each release. Deployed copy also served as /version.json
 // ({"version": "..."}) so open tabs can detect a newer deploy.
-const VERSION = '0.10.0';
+const VERSION = '0.10.2';
 const BUILD = '2026-12-15';
 $('ver').textContent = ' v' + VERSION;
 $('ver').title = `build ${BUILD}`;
@@ -594,7 +610,7 @@ function releaseAwake() { try { wakeLock && wakeLock.release(); } catch (_e) {} 
 const SERVER = new URLSearchParams(location.search).get('server') || 'atomconnect-signaling.atomhealth.workers.dev';
 const SCHEME = SERVER.startsWith('localhost') ? ['http', 'ws'] : ['https', 'wss'];
 const log = (t, cls = '') => { const p = document.createElement('p'); p.className = cls; p.textContent = t; $('log').append(p); $('log').scrollTop = 1e9; };
-const setStatus = (t) => $('status').textContent = t;
+const setStatus = (t) => { $('status').textContent = t; updateWait(t); };
 
 let ws, pc, dc, stream, statsTimer, remoteViewport = null, myId = null, peerId = null;
 // Telemetry counters reported to the admin dashboard (see reportStats)
@@ -1090,7 +1106,7 @@ function closePc(report = true) {
     old.onconnectionstatechange = old.onicecandidate = old.ontrack = old.ondatachannel = null;
     if (report) reportStats(old, true).catch(() => {}).finally(() => old.close()); else old.close();
   }
- $('remote').srcObject = null; $('stats').textContent = ''; qPrev = null; setQ('qRemote', 0); setQ('qSelf', 0);
+ $('remote').srcObject = null; $('stage').classList.remove('live'); $('stats').textContent = ''; qPrev = null; setQ('qRemote', 0); setQ('qSelf', 0);
 }
 async function leave(fromClose) {
   // last partial interval first (needs the socket still open); bounded so hang-up never feels stuck
@@ -1101,7 +1117,20 @@ async function leave(fromClose) {
   closePc(false); if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; $('local').srcObject = null; releaseAwake();
   setUi(false); setStatus('idle');
 }
+const PERSON_PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>';
+function updateWait(t) {
+  try {
+    const dm = typeof outgoing !== 'undefined' && outgoing, room = $('room').value.trim(), direct = /^c[a-z0-9]{11}$/.test(room), busy = /connect|negotiat|ice|offer|answer/i.test(t || '') && !/waiting/i.test(t || '');
+    $('waitTitle').textContent = busy ? 'Connecting\u2026' : dm ? 'Calling ' + dm.name + '\u2026' : direct ? 'Waiting for the other person\u2026' : 'Waiting for someone to join';
+    $('waitSub').textContent = busy ? 'Setting up a secure connection' : dm ? 'Ringing on their devices' : direct ? 'They are joining the call' : 'Room ' + room + '. Share the invite link so others can join.';
+    if (dm) { $('waitAv').textContent = dm.name.trim().charAt(0); } else if ($('waitAv').childElementCount === 0) { $('waitAv').innerHTML = PERSON_PLUS; }
+    $('waitInvite').hidden = !!dm || direct;
+  } catch (_e) {}
+}
+$('waitInvite').onclick = () => $('linkBtn').click();
+$('remote').addEventListener('playing', () => $('stage').classList.add('live'));
 function setUi(inCall) {
+  if (!inCall) $('stage').classList.remove('live'); else updateWait($('status').textContent);
   try { window.AtomAndroid && window.AtomAndroid.callState && window.AtomAndroid.callState(!!inCall); } catch (_e) {} // Android app: foreground service while in a call
   $('join').disabled = inCall; $('room').disabled = inCall; $('leave').disabled = !inCall; $('stage').classList.toggle('incall', inCall); document.body.classList.toggle('incall', inCall); if (!inCall) exitFs();
   if (!inCall) { $('mute').classList.remove('off'); $('cam').classList.remove('off'); setChat(false); $('chatBtn').classList.remove('has-new'); }

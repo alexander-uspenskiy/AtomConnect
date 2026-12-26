@@ -146,6 +146,7 @@ class MainActivity : AppCompatActivity() {
         pendingChat = chat
         val room = i?.data?.takeIf { it.scheme == "atomconnect" && it.host == "join" }?.lastPathSegment?.takeIf { Regex("[\\w-]{1,64}").matches(it) }
         val autoJoin = room != null && i?.getBooleanExtra("autojoin", false) == true // accepted call: join straight away
+        if (autoJoin) showOverLock(true) // accepted from the lock screen: keep the call visible and the screen on until it ends
         if (autoJoin && pageLoaded) { web.evaluateJavascript("window.atomJoin&&atomJoin('$room')", null); return }
         pendingJoin = if (autoJoin) room else null
         pageLoaded = false
@@ -159,7 +160,16 @@ class MainActivity : AppCompatActivity() {
         if (active) {
             if (Build.VERSION.SDK_INT >= 33 && !has(Manifest.permission.POST_NOTIFICATIONS)) notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             runCatching { androidx.core.content.ContextCompat.startForegroundService(this, svc) }
-        } else stopService(svc)
+        } else { stopService(svc); showOverLock(false) }
+    }
+
+    /** Lets the activity show above the keyguard (only while an accepted call is up). */
+    private fun showOverLock(on: Boolean) {
+        if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(on); setTurnScreenOn(on) }
+        else {
+            val f = WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+            if (on) window.addFlags(f) else window.clearFlags(f)
+        }
     }
 
     override fun onResume() { super.onResume(); foreground = true; PushRegistrar.sync(this) }

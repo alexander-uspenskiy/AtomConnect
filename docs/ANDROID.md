@@ -35,3 +35,13 @@ While a call is active the web client calls `AtomAndroid.callState(true)` (from 
 - Ringing when the app is closed (FCM): code done (0.3.0), needs your Firebase project: see `docs/PUSH-SETUP.md`.
 - Not yet tested on a physical device or emulator (permissions prompts, file saving, the foreground service on Android 14+).
 - Placeholder icon, no R8 shrinking, no picture-in-picture on leaving the app.
+
+## Xiaomi / MIUI: ringing over the lock screen
+
+MIUI has its own permissions on top of Android's, and they are **off by default for a freshly installed app**. Without them a push still arrives and the notification is posted, but the full-screen call screen cannot wake the phone or show above the lock screen. Turn these on once per phone:
+
+Settings > Apps > Manage apps > AtomConnect > Other permissions:
+- Show on Lock screen
+- Display pop-up windows while running in the background
+
+Also set Autostart on and Battery saver to "No restrictions". Reinstalling the app resets these. For development over USB: `adb shell appops set app.atomconnect.client 10020 allow` and `... 10021 allow` (run after the first launch).

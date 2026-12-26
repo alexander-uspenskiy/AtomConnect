@@ -5,7 +5,10 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.view.Gravity
-import android.widget.Button
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.view.View
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
@@ -23,32 +26,52 @@ class IncomingCallActivity : AppCompatActivity() {
         val unknown = intent.getBooleanExtra(CallNotifications.EXTRA_UNKNOWN, false)
         val pad = (24 * resources.displayMetrics.density).toInt()
 
-        fun text(t: String, size: Float, color: Int) = TextView(this).apply { text = t; textSize = size; setTextColor(color); gravity = Gravity.CENTER; setPadding(0, pad / 3, 0, pad / 3) }
-        val accept = Button(this).apply {
-            text = "Accept"
-            setOnClickListener {
-                CallNotifications.dismiss(this@IncomingCallActivity, room)
-                Account.answer(applicationContext, from, room, "accept")
-                // dismiss the keyguard so the call screen is usable, then open the app in the room
-                getSystemService(KeyguardManager::class.java).requestDismissKeyguard(this@IncomingCallActivity, null)
-                startActivity(CallNotifications.acceptIntent(this@IncomingCallActivity, room, from))
-                finish()
-            }
+        val d = resources.displayMetrics.density
+        fun text(t: String, size: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
+            text = t; textSize = size; setTextColor(color); gravity = Gravity.CENTER; setPadding(0, pad / 4, 0, pad / 4)
+            if (bold) typeface = Typeface.DEFAULT_BOLD
         }
-        val decline = Button(this).apply {
-            text = "Decline"
-            setOnClickListener { Account.answer(applicationContext, from, room, "decline"); CallNotifications.dismiss(this@IncomingCallActivity, room); finish() }
+        fun oval(color: Int) = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(color) }
+        // round action button with a label underneath
+        fun action(label: String, color: Int, rotate: Float, onClick: () -> Unit) = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+            val size = (72 * d).toInt()
+            addView(ImageView(context).apply {
+                setImageResource(R.drawable.ic_call); setColorFilter(0xFFFFFFFF.toInt()); rotation = rotate
+                background = oval(color); setPadding((20 * d).toInt(), (20 * d).toInt(), (20 * d).toInt(), (20 * d).toInt())
+                isClickable = true; isFocusable = true; contentDescription = label; setOnClickListener { onClick() }
+            }, LinearLayout.LayoutParams(size, size))
+            addView(text(label, 14f, 0xE6FFFFFF.toInt()))
         }
+        val accept = action("Accept", 0xFF22c55e.toInt(), 0f) {
+            CallNotifications.dismiss(this@IncomingCallActivity, room)
+            Account.answer(applicationContext, from, room, "accept")
+            // dismiss the keyguard so the call screen is usable, then open the app in the room
+            getSystemService(KeyguardManager::class.java).requestDismissKeyguard(this@IncomingCallActivity, null)
+            startActivity(CallNotifications.acceptIntent(this@IncomingCallActivity, room, from))
+            finish()
+        }
+        val decline = action("Decline", 0xFFef4444.toInt(), 135f) {
+            Account.answer(applicationContext, from, room, "decline"); CallNotifications.dismiss(this@IncomingCallActivity, room); finish()
+        }
+        val avatar = TextView(this).apply {
+            text = name.trim().take(1).uppercase(); textSize = 44f; setTextColor(0xFF0f766e.toInt()); gravity = Gravity.CENTER; typeface = Typeface.DEFAULT_BOLD
+            background = oval(0xFFccfbf1.toInt())
+        }
+        val av = (112 * d).toInt()
         setContentView(LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(pad, pad, pad, pad)
-            setBackgroundColor(0xFF0d9488.toInt())
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(pad, pad * 3, pad, pad * 2)
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xFF0f766e.toInt(), 0xFF042f2e.toInt()))
             addView(text("Incoming call", 15f, 0xCCFFFFFF.toInt()))
-            addView(text(name, 30f, 0xFFFFFFFF.toInt()))
-            if (unknown) addView(text("not in your contacts", 14f, 0xCCFFFFFF.toInt()))
-            addView(LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, pad * 2, 0, 0)
-                addView(decline, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = pad / 2 })
-                addView(accept, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = pad / 2 })
-            })
+            addView(View(context), LinearLayout.LayoutParams(1, pad))
+            addView(avatar, LinearLayout.LayoutParams(av, av))
+            addView(text(name, 30f, 0xFFFFFFFF.toInt(), true).apply { setPadding(0, pad / 2, 0, 0) })
+            if (unknown) addView(text("Not in your contacts", 14f, 0xB3FFFFFF.toInt()))
+            addView(View(context), LinearLayout.LayoutParams(1, 0, 1f))
+            addView(LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
+                addView(decline, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                addView(accept, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = pad })
         })
     }
 
