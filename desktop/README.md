@@ -21,10 +21,23 @@ npm run dist:win           # NSIS installer in dist/ (build on Windows, or in CI
 
 CI builds both on every push to `desktop/`: `.github/workflows/desktop.yml`.
 
-## Signing (needed before sharing widely)
+## Auto-update
 
-- macOS: Apple Developer ID Application certificate, then set `CSC_LINK`, `CSC_KEY_PASSWORD`, and notarization (`APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`); add `"notarize": true` under `build.mac`.
-- Windows: code-signing certificate (or Azure Trusted Signing) via `WIN_CSC_LINK` / `WIN_CSC_KEY_PASSWORD`; unsigned installers trigger SmartScreen.
+Windows: the app checks **once, 20 seconds after it starts** (and from the tray menu, "Check for updates"), never while running. A check is one GET of `latest.yml` from the newest GitHub release (`releases/latest/download/`), so it costs no Cloudflare requests and no GitHub API quota. If a newer version exists it downloads in the background (differential, via `.blockmap`), then offers "Restart now" (deferred while a call is running) or installs when the app quits. macOS only notifies and opens the download page, because Mac auto-update requires a notarized build. Builds from before 0.1.1 have no updater and must be reinstalled once.
+
+Ship an update: bump `version` in `desktop/package.json`, push a tag `desktop-vX.Y.Z`; CI builds, signs (if configured) and publishes the release with the update metadata.
+
+## Signing
+
+**Windows (recommended: Azure Trusted Signing, about $10/month, no hardware token).** CI signs automatically once these exist in the GitHub repo settings:
+
+1. In Azure: create a Trusted Signing account, pass identity validation, create a certificate profile, and an app registration (service principal) with the "Trusted Signing Certificate Profile Signer" role.
+2. Repo secrets: `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`. Repo variables: `AZURE_SIGN_ENDPOINT` (e.g. `https://weu.codesigning.azure.net`), `AZURE_SIGN_ACCOUNT`, `AZURE_SIGN_PROFILE`, `AZURE_SIGN_PUBLISHER` (the certificate subject, e.g. `CN=Your Name`).
+3. Push a tag. The updater then also verifies that updates are signed by that publisher.
+
+Free alternative for open-source projects: SignPath Foundation (apply at signpath.org; needs an OSS license in the repo). Classic OV/EV certificates now ship on hardware tokens, which can't be used in CI.
+
+**macOS:** Apple Developer ID Application certificate, then `CSC_LINK`, `CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`, and `"notarize": true` under `build.mac`. Needed before Mac auto-update can work.
 
 ## How it talks to the page
 
@@ -32,4 +45,4 @@ CI builds both on every push to `desktop/`: `.github/workflows/desktop.yml`.
 
 ## Not done yet
 
-Auto-update (electron-updater), a download page entry, and ringing a fully quit app (see `docs/DESKTOP-PLAN.md` phase 4).
+Mac auto-update (needs notarization) and ringing a fully quit app (see `docs/DESKTOP-PLAN.md` phase 4).

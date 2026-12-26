@@ -7,6 +7,7 @@ const {
 } = require('electron');
 const path = require('path');
 const prefs = require('./prefs');
+const updater = require('./updater');
 
 const SCHEME = 'atomconnect';
 const ROOM_RE = /^[\w-]{1,64}$/;
@@ -191,6 +192,7 @@ ipcMain.on('atom:post', (e, msg) => {
       inCall = !!msg.inCall;
       if (inCall && blockerId === null) blockerId = powerSaveBlocker.start('prevent-display-sleep');
       if (!inCall && blockerId !== null) { powerSaveBlocker.stop(blockerId); blockerId = null; }
+      if (!inCall) updater.onIdle(); // an update that finished downloading during the call is offered now
       break;
     }
     case 'notify': {
@@ -234,6 +236,7 @@ function buildTray() {
     { type: 'separator' },
     { label: IS_MAC ? 'Open at login' : 'Start with Windows', type: 'checkbox', checked: login, click: (i) => setLogin(i.checked) },
     { label: 'Server settings…', click: openSettings },
+    { label: 'Check for updates…', click: () => updater.check(true) },
     { type: 'separator' },
     { label: 'Quit AtomConnect', click: () => { quitting = true; app.quit(); } },
   ]);
@@ -247,7 +250,7 @@ function buildTray() {
 
 function buildAppMenu() {
   const t = [
-    ...(IS_MAC ? [{ label: app.name, submenu: [{ role: 'about' }, { type: 'separator' }, { label: 'Server settings…', click: openSettings }, { type: 'separator' }, { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' }, { type: 'separator' }, { label: 'Quit AtomConnect', accelerator: 'Cmd+Q', click: () => { quitting = true; app.quit(); } }] }] : []),
+    ...(IS_MAC ? [{ label: app.name, submenu: [{ role: 'about' }, { type: 'separator' }, { label: 'Server settings…', click: openSettings }, { label: 'Check for updates…', click: () => updater.check(true) }, { type: 'separator' }, { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' }, { type: 'separator' }, { label: 'Quit AtomConnect', accelerator: 'Cmd+Q', click: () => { quitting = true; app.quit(); } }] }] : []),
     { label: 'Edit', submenu: [{ role: 'undo' }, { role: 'redo' }, { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }] },
     { label: 'View', submenu: [{ label: 'Reload', accelerator: 'CmdOrCtrl+R', click: loadClient }, { role: 'togglefullscreen' }, { type: 'separator' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }] },
     { label: 'Window', submenu: [{ role: 'minimize' }, { role: 'close' }] },
@@ -269,6 +272,7 @@ app.on('window-all-closed', () => { /* stay in the tray: this is what lets calls
 
 app.whenReady().then(async () => {
   setupSession(); buildAppMenu(); buildTray(); createWindow();
+  updater.init({ getWindow: () => (win && !win.isDestroyed() ? win : null), isBusy: () => inCall, beforeInstall: () => { quitting = true; } });
   const room = app.__pendingRoom || process.argv.map(parseRoom).find(Boolean);
   if (room) win.webContents.once('did-finish-load', () => openRoom(room));
   // First run: ringing needs the app to be running, so offer to start it at login.
