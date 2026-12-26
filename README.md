@@ -10,6 +10,10 @@ See [FEASIBILITY.md](FEASIBILITY.md) for the design study.
 |---|---|
 | `server/` | Cloudflare Worker: WebRTC signaling (one Durable Object per room), TURN credential minting (`/ice`), session registry and admin API (`/admin/api/*`) |
 | `client/public/` | Static web client (`index.html`) and admin dashboard (`admin.html`), served as Workers assets |
+| `android/` | Native Android app (WebView shell with configurable server URL), see `docs/` |
+| `docs/API.md` | Backend contract: accounts, contacts, direct calls, sockets |
+| `docs/IOS-HANDOFF.md` | Brief for building the iOS app |
+| `docs/CALLS-PROPOSAL.md` | Design of accounts, contact book and direct calls |
 | `scripts/cf-usage.sh` | Checks Cloudflare Free-plan usage (Workers requests, Durable Objects, TURN egress) |
 
 ## Setup

@@ -8,7 +8,8 @@
   "durable_objects": {
     "bindings": [
       { "name": "ROOMS", "class_name": "Room" },
-      { "name": "REGISTRY", "class_name": "Registry" }
+      { "name": "REGISTRY", "class_name": "Registry" },
+      { "name": "INBOX", "class_name": "Inbox" }
     ]
   },
   // Set to the TURN key ID from Cloudflare dashboard > Realtime > TURN Server.
@@ -19,7 +20,8 @@
   // Free plan requires SQLite-backed Durable Objects
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["Room"] },
-    { "tag": "v2", "new_sqlite_classes": ["Registry"] }
+    { "tag": "v2", "new_sqlite_classes": ["Registry"] },
+    { "tag": "v3", "new_sqlite_classes": ["Inbox"] }
   ],
   // Accounts database. Create with `npx wrangler d1 create atomconnect`, paste its id here, then
   // `npx wrangler d1 migrations apply atomconnect --remote`.

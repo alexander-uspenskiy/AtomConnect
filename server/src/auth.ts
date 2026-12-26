@@ -81,7 +81,9 @@ const recoveryCode = (id: string, secret: string) => id + secret; // 10 + 26 cha
 
 type Authed = { userId: string; username: string; deviceId: string };
 async function authed(req: Request, env: Env): Promise<Authed | null> {
-  const tok = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  return sessionUser(env, (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, ""));
+}
+export async function sessionUser(env: Env, tok: string): Promise<Authed | null> {
   if (!/^[0-9a-f]{64}$/.test(tok)) return null;
   const h = await sha256(tok), t = now();
   const r = await env.DB.prepare(
@@ -246,6 +248,31 @@ export async function authApi(req: Request, env: Env, url: URL): Promise<Respons
     const q = (url.searchParams.get("q") || "").trim();
     const r = await findUser(env, q);
     return r ? json(r) : err("not found", 404);
+  }
+
+  // ---- direct calls (signed-in users only). Room calls elsewhere stay open to everyone.
+  if (p === "/call" && m === "POST") {
+    const b = await body(), room = String(b.room || ""), to = String(b.to || "").toUpperCase();
+    if (!/^[\w-]{1,64}$/.test(room) || !/^[0-9A-HJKMNP-TV-Z]{10}$/.test(to)) return err("bad request");
+    if (to === me.userId) return err("you cannot call yourself");
+    if (!(await allow(env, "call:" + me.userId, 10, 60))) return err("too many calls, wait a minute", 429);
+    const callee = await env.DB.prepare("SELECT id FROM users WHERE id = ?1").bind(to).first();
+    if (!callee) return err("no such user", 404);
+    const known = await env.DB.prepare("SELECT alias FROM contacts WHERE owner_id = ?1 AND contact_id = ?2").bind(to, me.userId).first<{ alias: string | null }>();
+    const n = await env.INBOX.get(env.INBOX.idFromName(to)).deliver({
+      type: "call", room, from: { id: me.userId, username: me.username, alias: known?.alias ?? null }, inContacts: !!known, ts: Date.now(),
+    });
+    // n = number of the callee's open apps that were rung. 0 = offline (push notifications are not set up yet)
+    return json({ delivered: n > 0, devices: n });
+  }
+  if (p === "/call/answer" && m === "POST") {
+    const b = await body(), room = String(b.room || ""), to = String(b.to || "").toUpperCase(), action = String(b.action || "");
+    if (!/^[\w-]{1,64}$/.test(room) || !/^[0-9A-HJKMNP-TV-Z]{10}$/.test(to) || !["decline", "cancel", "accept"].includes(action)) return err("bad request");
+    if (!(await allow(env, "ans:" + me.userId, 60, 60))) return err("too many requests", 429);
+    const n = await env.INBOX.get(env.INBOX.idFromName(to)).deliver({
+      type: "call-" + action, room, from: { id: me.userId, username: me.username }, reason: action === "decline" ? String(b.reason || "").slice(0, 20) : undefined,
+    });
+    return json({ delivered: n > 0 });
   }
 
   // ---- contact book (signed-in users only; a contact must be an existing account)

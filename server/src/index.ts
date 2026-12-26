@@ -5,13 +5,15 @@
 
 import { DurableObject } from "cloudflare:workers";
 import { Registry } from "./registry";
-import { authApi, cleanup } from "./auth";
+import { authApi, cleanup, sessionUser } from "./auth";
+import { Inbox } from "./inbox";
 
-export { Registry };
+export { Registry, Inbox };
 
 export interface Env {
   ROOMS: DurableObjectNamespace<Room>;
   REGISTRY: DurableObjectNamespace<Registry>;
+  INBOX: DurableObjectNamespace<Inbox>; // per-user incoming-call sockets
   DB: D1Database; // accounts (see migrations/)
   TURNSTILE_SECRET?: string; // optional secret: Cloudflare Turnstile on signup
   TURN_KEY_ID?: string; // wrangler.jsonc var: Cloudflare Realtime TURN key ID
@@ -140,7 +142,7 @@ export default {
 
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
 
-    if (/^\/(auth|me|users|contacts)(\/|$)/.test(url.pathname)) {
+    if (/^\/(auth|me|users|contacts|call)(\/|$)/.test(url.pathname)) {
       try { return await authApi(req, env, url); }
       catch (e) { console.error("auth error", e); return Response.json({ error: "server error" }, { status: 500, headers: CORS }); }
     }
@@ -153,6 +155,16 @@ export default {
       return Response.json(body, {
         headers: { ...CORS, "cache-control": "no-store", "x-turn": turn ? "1" : "0" },
       });
+    }
+
+    // Signed-in users keep one socket here to receive calls. The token travels as a WebSocket
+    // subprotocol ("bearer.<token>") because browsers cannot set headers on WebSocket.
+    if (url.pathname === "/inbox") {
+      if (req.headers.get("upgrade") !== "websocket") return new Response("expected websocket", { status: 426 });
+      const tok = (req.headers.get("sec-websocket-protocol") || "").split(",").map((x) => x.trim()).find((x) => x.startsWith("bearer."));
+      const me = tok && env.DB ? await sessionUser(env, tok.slice(7)) : null;
+      if (!me) return new Response("unauthorized", { status: 401 });
+      return env.INBOX.get(env.INBOX.idFromName(me.userId)).fetch(req);
     }
 
     if (url.pathname === "/ws") {

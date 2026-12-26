@@ -1,0 +1,93 @@
+# AtomConnect backend reference
+
+Everything the clients (web, Android, iOS) talk to. All endpoints are on the signaling Worker
+(`https://atomconnect-signaling.atomhealth.workers.dev`, code in `server/src/`). JSON in and out, CORS open (`*`).
+Errors are `{ "error": "message" }` with a normal HTTP status. Authenticated calls send `Authorization: Bearer <token>`.
+
+## Architecture
+
+| Piece | Where | Free-tier note |
+|---|---|---|
+| Static web client | Worker `atomconnect-client` (`client/public/index.html`), `https://atomconnect-client.atomhealth.workers.dev` | assets only, no CPU |
+| Signaling Worker | `server/src/index.ts` | 100k requests/day (shared by everything below) |
+| `Room` Durable Object | one per room id; relays WebRTC signaling | hibernating websockets |
+| `Inbox` Durable Object | one per signed-in user; open sockets that receive incoming calls | hibernating, ping/pong auto-response |
+| `Registry` Durable Object | singleton, session and quality stats for the admin dashboard | |
+| D1 database `atomconnect` | accounts, devices, sessions, contacts, rate-limit counters (`server/migrations/`) | 5 GB, 5M reads and 100k writes a day |
+| TURN | Cloudflare Realtime TURN, credentials minted by `GET /ice` | egress is the cost to watch (`scripts/cf-usage.sh`) |
+
+Two ways to talk:
+- **Room call:** open to everyone, no account. Both people open the same room id (invite link `https://<client>/#<room>`).
+- **Direct call:** both people signed in. The caller invites the callee through their inbox socket; the invite carries a fresh room id and the call itself is an ordinary room call.
+
+## Identity and accounts
+
+- Username: 3-20 chars `[A-Za-z0-9_.-]`, starts alphanumeric, unique case-insensitively, immutable. Some names are reserved (admin, root, ...).
+- User ID: random 10 chars of Crockford base32 (`0123456789ABCDEFGHJKMNPQRSTVWXYZ`), shown as `ABCDE-FGHJK`. Stable public identity; contacts and calls address users by ID.
+- Device ID: random 16-byte hex string the client generates once per install and keeps (`did`). Sent at signup/login. Platform is `web`, `android` or `ios`.
+- **The password never reaches the server.** The client computes
+  `authKey = hex( PBKDF2-HMAC-SHA256( password, salt = "atomconnect:v1:" + lowercase(username), iterations = 600000, 256 bits ) )`
+  and sends `authKey` (64 hex chars). The server stores `SHA-256(authKey + salt)` with a random per-user salt. (Reason: Workers Free has about 10 ms CPU per request, too little for a server-side password hash.) A native client must derive the key the same way (iOS: `CCKeyDerivationPBKDF` with `kCCPRFHmacAlgSHA256`).
+- Session token: 64 hex chars, stored hashed, valid 30 days, extended automatically when under 15 days remain. One per device login.
+- Recovery code: 36 chars = user ID (10) + secret (26). Shown once at signup, after recovery, and after "new recovery code". Displayed as `ABCDE-FGHJK.XXXX-XXXX-...`; normalise by uppercasing, removing non-alphanumerics, and mapping `I`/`L` to `1` and `O` to `0`.
+
+## HTTP endpoints
+
+`device` = `{ "id": "<8-64 chars [\w-]>", "platform": "web|android|ios", "name": "<=40 chars" }`.
+
+| Method and path | Auth | Body | Result |
+|---|---|---|---|
+| `GET /ice` | no | | `{ iceServers: [...] }` (TURN when configured, else STUN). Never cache. |
+| `GET /users/check?username=x` | no | | `{ available: bool }` |
+| `POST /auth/signup` | no | `{ username, authKey, device, turnstile? }` | `{ userId, username, token, recoveryCode }`. 409 name taken/reserved. 5 per hour per IP. |
+| `POST /auth/login` | no | `{ username, authKey, device }` | `{ userId, username, token }`. 401 on wrong credentials. 10 failures per 10 min per username, then 429. |
+| `POST /auth/recover` | no | `{ username, code, authKey (new password), device }` | `{ userId, username, token, recoveryCode (new) }`. Signs out every device; old code stops working. |
+| `POST /auth/logout` | yes | | `{ ok }` (ends this session) |
+| `GET /me` | yes | | `{ userId, username, deviceId, devices: [{id,name,platform,created_at,last_seen}] }` |
+| `DELETE /me/devices/:deviceId` | yes | | removes a device and its sessions |
+| `POST /me/password` | yes | `{ authKey (current), newAuthKey }` | signs out all other devices |
+| `POST /me/recovery` | yes | `{ authKey }` | `{ recoveryCode }` (new, old one dies) |
+| `GET /users/lookup?q=` | yes | | `{ id, username }` by ID (dash/case ignored) or username |
+| `GET /contacts` | yes | | `{ contacts: [{ id, username, alias, created_at }] }` sorted by name |
+| `POST /contacts` | yes | `{ q, alias? }` | the new contact. 404 unknown user, 409 duplicate or over 500. |
+| `PUT /contacts/:id` | yes | `{ alias }` | `{ ok }` (empty alias clears it) |
+| `DELETE /contacts/:id` | yes | | `{ ok }` |
+| `POST /call` | yes | `{ to: userId, room }` | `{ delivered: bool, devices: n }`. `delivered:false` = callee has no open app (push not built yet). 10 calls per minute. |
+| `POST /call/answer` | yes | `{ to: userId, room, action: "accept"\|"decline"\|"cancel", reason? }` | `{ delivered }` |
+
+Admin API (`/admin/api/*`, bearer `ADMIN_TOKEN`) is for the dashboard only.
+
+## WebSockets
+
+### Inbox: `wss://<signaling>/inbox`
+- Authenticate with the WebSocket subprotocol `bearer.<token>` (browsers cannot set headers). The server echoes the protocol. Bad or expired token: HTTP 401 before upgrade.
+- Send the text `ping` every ~25 s; the server auto-answers `pong` without waking the object.
+- Server pushes JSON, one message per event, to every open socket of that user:
+  - `{ type:"call", room, from:{id,username,alias|null}, inContacts, ts }`: incoming call. `alias` is the callee's own name for the caller.
+  - `{ type:"call-cancel", room, from }`: the caller gave up.
+  - `{ type:"call-decline", room, from, reason? }`: callee declined (`reason:"busy"` if already in a call).
+  - `{ type:"call-accept", room, from }`: callee accepted (caller stops its no-answer timer).
+- Reconnect with backoff (1 s doubling to 30 s). After 3 failures call `GET /me` once: a 401 means the session ended, so sign out locally.
+
+### Room signaling: `wss://<signaling>/ws?room=<room>&prev=<oldPeerId>&v=<clientVersion>`
+Room id `^[\w-]{1,64}$`, max 2 peers. Server sends `welcome {id, peers[]}`, `peer-joined {id}`, `peer-left {id}`. Clients exchange `offer`, `answer`, `ice`, `restart-request`, `hangup` with a `to` peer id. Clients also send `ping` (answered `pong`), `stats` and `media-event` for the admin dashboard. Offers/answers carry plain SDP; media is WebRTC with TURN fallback from `/ice`. The reference implementation is the `connectWs`/`newPc` code in `client/public/index.html`.
+
+## Direct call sequence
+
+1. Caller (signed in, inbox socket open) `POST /call {to, room}` with `room` = `c` + 11 random base36 chars, then joins that room and shows "Calling...". If `delivered` is false, do not join; tell the user the callee is offline.
+2. Callee's inbox socket gets `call`: ring (sound, vibration, full-screen UI) with Accept and Decline. If the callee is already in a call or ringing, answer `decline` with `reason:"busy"` automatically.
+3. Accept: `POST /call/answer {action:"accept"}`, join the room. Decline: `POST /call/answer {action:"decline"}`.
+4. Caller cancels or hits the 45 s timeout: `POST /call/answer {action:"cancel"}` and leaves the room. The callee's invite also self-dismisses after 45 s ("missed call").
+5. Caller receiving `call-decline` leaves the room and shows "<name> declined" or "<name> is busy".
+
+## Data model (D1)
+
+`users(id, username UNIQUE NOCASE, auth_hash, salt, recovery_hash, created_at)`, `devices(user_id, id, name, platform, push_token, created_at, last_seen)`, `sessions(token_hash, user_id, device_id, created_at, expires_at)`, `contacts(owner_id, contact_id, alias, created_at, updated_at)`, `attempts(k, n, t)` for rate limits. A daily cron removes expired sessions, old counters and devices unseen for 90 days.
+
+## Deploying
+
+```bash
+cd server && npx wrangler d1 migrations apply atomconnect --remote && npx wrangler deploy
+cd ../client && ../server/node_modules/.bin/wrangler deploy      # plain npx wrangler can fail on a corrupted npx cache
+```
+`server/wrangler.jsonc` (real IDs) is gitignored; copy from `wrangler.example.jsonc`. Bump `VERSION` in `client/public/index.html` and `client/public/version.json` on each client release (the page checks `/version.json` and offers a reload).
