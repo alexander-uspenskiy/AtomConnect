@@ -68,6 +68,11 @@ final class WebModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
         try? AVAudioSession.sharedInstance().setCategory(.playAndRecord, mode: .videoChat, options: [.defaultToSpeaker, .allowBluetooth])
         try? AVAudioSession.sharedInstance().setActive(true)
         UNUserNotificationCenter.current().delegate = self
+        // After the keyboard closes iOS can leave the page scrolled, which pushes bottom sheets off screen.
+        NotificationCenter.default.addObserver(forName: UIResponder.keyboardDidHideNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.web.scrollView.setContentOffset(.zero, animated: false)
+            self?.web.evaluateJavaScript("window.scrollTo(0,0)")
+        }
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound]) { _, _ in }
         load()
     }

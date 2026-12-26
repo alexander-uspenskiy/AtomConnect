@@ -238,6 +238,19 @@
   #ctDlg { border:1px solid var(--line); border-radius:18px; background:var(--surface); color:var(--fg); padding:0; width:min(480px,94vw); max-height:88vh; max-height:88dvh; overflow:hidden; }
   #ctDlg[open] { display:flex; flex-direction:column; }
   #ctDlg::backdrop { background:#0007; }
+  #pcDlg { border:1px solid var(--line); border-radius:18px; background:var(--surface); color:var(--fg); padding:0; width:min(400px,94vw); overflow:hidden; }
+  #pcDlg::backdrop { background:#0007; }
+  #pcDlg .pch { display:flex; align-items:center; gap:12px; padding:16px 16px 12px; border-bottom:1px solid var(--line); }
+  #pcDlg .pct { flex:1; min-width:0; } #pcDlg .pct b { display:block; font-size:17px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } #pcDlg .pct small { color:var(--mute); font-size:12px; }
+  #pcBody { padding:8px; display:flex; flex-direction:column; gap:2px; }
+  #pcBody .pca { display:flex; align-items:center; gap:14px; width:100%; min-height:52px; padding:0 14px; border:0; border-radius:12px; background:transparent; color:var(--fg); font-size:16px; text-align:left; justify-content:flex-start; }
+  #pcBody .pca:active, #pcBody .pca:hover { background:var(--surface2); }
+  #pcBody .pca svg { width:20px; height:20px; flex:none; } #pcBody .pca.bad { color:var(--danger); }
+  #pcBody .pcf { display:flex; flex-direction:column; gap:10px; padding:10px 8px 8px; }
+  #pcBody .pcf p { margin:0; font-size:14px; color:var(--mute); line-height:1.4; }
+  #pcBody .pcf input { width:100%; box-sizing:border-box; padding:12px 14px; border-radius:12px; font-size:16px; }
+  #pcBody .pcf .row2 { display:flex; gap:8px; } #pcBody .pcf .row2 button { flex:1; min-height:46px; }
+  #pcDlg .err { color:var(--danger); font-size:13px; padding:0 16px 12px; } #pcDlg .err:empty { display:none; }
   #ctDlg .dlgb { flex:1; min-height:0; max-height:none; }
   #ctDlg .cnt { margin-left:8px; padding:2px 9px; border-radius:999px; background:var(--surface2); color:var(--mute); font-size:12px; font-weight:600; vertical-align:middle; } #ctDlg .cnt:empty { display:none; }
   #ctDlg .err { color:var(--danger); min-height:0; font-size:13px; margin-top:8px; } #ctDlg .err:empty { display:none; }
@@ -318,7 +331,8 @@
   .hmrow.unread .hmpv { color:var(--fg); font-weight:500; }
   .hmbadge { flex:none; min-width:22px; height:22px; padding:0 6px; border-radius:11px; background:var(--accent); color:var(--accent-fg); font-size:12px; font-weight:700; display:grid; place-items:center; }
   .hmrow .hmcall { width:36px; height:36px; }
-  @media (hover:hover) { .hmrow .hmcall { opacity:0; } .hmrow:hover .hmcall, .hmrow:focus-within .hmcall, .hmrow.sel .hmcall { opacity:1; } }
+  .hmrow .hmmore { width:36px; height:36px; margin-left:-6px; }
+  @media (hover:hover) { .hmrow .hmcall, .hmrow .hmmore { opacity:0; } .hmrow:hover .hmcall, .hmrow:focus-within .hmcall, .hmrow.sel .hmcall, .hmrow:hover .hmmore, .hmrow:focus-within .hmmore, .hmrow.sel .hmmore { opacity:1; } }
   #hmNoMatch { padding:28px 20px; text-align:center; color:var(--mute); font-size:14px; }
   #hmEmpty { padding:32px 24px; text-align:center; color:var(--mute); }
   #hmNone { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; padding:24px; text-align:center; color:var(--mute); font-size:14px; max-width:340px; margin:0 auto; line-height:1.5; }
@@ -445,7 +459,8 @@
     #moreMenu #theme .tl, #moreMenu #linkBtn .tl, #moreMenu #ctBtn .tl { display:inline; }
     #moreMenu #theme:active, #moreMenu #linkBtn:active, #moreMenu #ctBtn:active, #moreMenu #aboutLink:active { background:var(--surface2) !important; }
     #contact { display:none; }
-    #ctDlg, #idDlg, #wipeDlg { margin:auto auto 0; width:100%; max-width:none; border-radius:22px 22px 0 0; border-bottom:0; max-height:94vh; max-height:94dvh; animation:sheetIn .22s ease-out; }
+    #ctDlg, #idDlg, #wipeDlg, #pcDlg { margin:auto auto 0; width:100%; max-width:none; border-radius:22px 22px 0 0; border-bottom:0; max-height:94vh; max-height:94dvh; animation:sheetIn .22s ease-out; }
+    #pcDlg { padding-bottom:env(safe-area-inset-bottom); }
     #idDlg .dlgb { max-height:calc(94vh - 64px); max-height:calc(94dvh - 64px); }
     .hmh { padding-top:14px; }
   }
@@ -474,6 +489,11 @@
     <div class="ctnone" id="ctEmpty" hidden><b>No contacts yet</b>Ask a friend for their username or ID, or share yours from the account dialog.</div>
     <div class="err" id="ctErr" role="alert"></div>
   </div>
+</dialog>
+<dialog id="pcDlg" aria-label="Contact options">
+  <div class="pch"><div class="pf" id="pcPf"></div><div class="pct"><b id="pcName"></b><small id="pcSub"></small></div><button id="pcClose" class="secondary dlgx" aria-label="Close">&times;</button></div>
+  <div id="pcBody"></div>
+  <div class="err" id="pcErr" role="alert"></div>
 </dialog>
 
 <dialog id="idDlg" aria-label="Account">
@@ -586,7 +606,7 @@
     <div id="hmPane">
       <div id="hmNone"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg></div><b>Your messages</b><span>Select a chat to read and reply, or call a contact. Messages are stored on this device.</span></div>
       <div id="hmConv" hidden>
-        <div class="hmh hmch"><button id="hmBack" class="icb" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button><div class="pf sm" id="hmPf"></div><div class="hmt"><h2 id="hmName"></h2><small id="hmSub"></small></div><button id="hmCall" class="icb acc" aria-label="Call"></button></div>
+        <div class="hmh hmch"><button id="hmBack" class="icb" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button><div class="pf sm" id="hmPf"></div><div class="hmt"><h2 id="hmName"></h2><small id="hmSub"></small></div><button id="hmCall" class="icb acc" aria-label="Call"></button><button id="hmMore" class="icb" aria-label="Chat options" aria-haspopup="dialog"></button></div>
         <div id="hmSug" hidden><span>Not in your contacts</span><button id="hmAdd">Add contact</button></div>
         <div id="hmLog" role="log" aria-live="polite" aria-label="Messages"></div>
         <div id="hmCount" hidden></div>
@@ -644,7 +664,7 @@
 const $ = (id) => document.getElementById(id);
 // Version: bump on each release. Deployed copy also served as /version.json
 // ({"version": "..."}) so open tabs can detect a newer deploy.
-const VERSION = '0.11.0';
+const VERSION = '0.11.1';
 const BUILD = '2026-12-15';
 $('ver').textContent = ' v' + VERSION;
 $('ver').title = `build ${BUILD}`;
@@ -1837,6 +1857,8 @@ function renderHome() {
     if (unread) bot.append(el('span', 'hmbadge', unread > 99 ? '99+' : String(unread)));
     const mid = el('div', 'hmmid'); mid.append(top, bot);
     row.append(mkPf(name, r.peer), mid, icb('phone', 'Call ' + name, () => callContact(contacts.find((c) => c.id === r.peer) || { id: r.peer, username: name }), 'acc hmcall'));
+    row.append(icb('more', 'Options for ' + name, () => peerMenu(r.peer), 'hmmore'));
+    row.oncontextmenu = (e) => { e.preventDefault(); peerMenu(r.peer); };
     box.append(row);
   }
 }
@@ -1891,6 +1913,35 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && openPeer
 $('hmContacts').onclick = () => $('ctBtn').click();
 $('hmCall').innerHTML = IC.phone;
 $('hmCall').onclick = () => { if (openPeer) callContact(contacts.find((c) => c.id === openPeer) || { id: openPeer, username: peerInfo(openPeer).name }); };
+// ---- per-contact actions: rename / remove / add (bottom sheet; opened from the chat list, the conversation header, or a long press)
+const PC = { rename: SVG('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/>'), remove: SVG('<path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M17 11h6"/>'), add: SVG('<path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/>') };
+function peerMenu(peer) {
+  if (!acct()) return;
+  const c = contacts.find((x) => x.id === peer), info = peerInfo(peer), dlg = $('pcDlg'), body = $('pcBody'), err = (t) => { $('pcErr').textContent = t || ''; };
+  setPf($('pcPf'), info.name, peer); $('pcName').textContent = info.name; $('pcSub').textContent = (c && c.alias ? c.username + ' \u00b7 ' : '') + fmtId(peer); err('');
+  const act = (icon, label, fn, cls) => { const b = el('button', 'pca' + (cls ? ' ' + cls : '')); b.type = 'button'; b.innerHTML = icon; b.append(el('span', null, label)); b.onclick = fn; return b; };
+  const done = () => { store.set(CT_KEY, JSON.stringify(contacts)); renderContacts(); if (openPeer === peer) renderConv(); };
+  const menu = () => {
+    err('');
+    if (!c) { body.replaceChildren(act(PC.add, 'Add to contacts', async () => { try { const n = await authed('/contacts', { body: { q: peer } }); contacts.push(n); done(); dlg.close(); } catch (e) { err(e.message); } })); return; }
+    body.replaceChildren(
+      act(PC.rename, 'Rename', () => {
+        const f = el('div', 'pcf'), inp = el('input'), ok = el('button', null, 'Save'), no = el('button', 'secondary', 'Cancel'), r2 = el('div', 'row2');
+        inp.value = c.alias || ''; inp.placeholder = c.username; inp.maxLength = 40; inp.setAttribute('aria-label', 'Display name'); ok.type = no.type = 'button';
+        const save = async () => { ok.disabled = true; err(''); try { await authed('/contacts/' + c.id, { method: 'PUT', body: { alias: inp.value } }); c.alias = inp.value.trim() || null; done(); dlg.close(); } catch (e) { err(e.message); ok.disabled = false; } };
+        ok.onclick = save; no.onclick = menu; inp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } };
+        r2.append(no, ok); f.append(el('p', null, 'Only you see this name. Leave empty to show the username.'), inp, r2); body.replaceChildren(f); inp.focus(); inp.select();
+      }),
+      act(PC.remove, 'Remove from contacts', () => {
+        const f = el('div', 'pcf'), no = el('button', 'secondary', 'Cancel'), yes = el('button', 'danger', 'Remove'), r2 = el('div', 'row2'); no.type = yes.type = 'button';
+        no.onclick = menu; yes.onclick = async () => { yes.disabled = true; err(''); try { await authed('/contacts/' + c.id, { method: 'DELETE' }); contacts = contacts.filter((x) => x.id !== c.id); done(); dlg.close(); } catch (e) { err(e.message); yes.disabled = false; } };
+        r2.append(no, yes); f.append(el('p', null, 'Remove ' + info.name + ' from your contacts? Messages already on this device stay.'), r2); body.replaceChildren(f);
+      }, 'bad'));
+  };
+  menu(); dlg.showModal();
+}
+$('pcClose').onclick = () => $('pcDlg').close();
+$('hmMore').innerHTML = IC.more; $('hmMore').onclick = () => { if (openPeer) peerMenu(openPeer); };
 $('hmAdd').onclick = async () => { const p = openPeer; $('hmAdd').disabled = true; try { const c = await authed('/contacts', { body: { q: p } }); contacts.push(c); store.set(CT_KEY, JSON.stringify(contacts)); } catch (_e) {} $('hmAdd').disabled = false; renderConv(); renderHome(); };
 $('hmSearch').oninput = (e) => { hmFilter = e.target.value; renderHome(); };
 $('hmSearch').onkeydown = (e) => { if (e.key === 'Escape' && e.target.value) { e.preventDefault(); e.target.value = ''; hmFilter = ''; renderHome(); } };
