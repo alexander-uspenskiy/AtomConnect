@@ -61,9 +61,13 @@
       "artifactName": "AtomConnect-Setup.${ext}"
     },
     "nsis": {
-      "oneClick": false,
+      "oneClick": true,
       "perMachine": false,
-      "allowToChangeInstallationDirectory": true
+      "runAfterFinish": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "AtomConnect",
+      "deleteAppDataOnUninstall": false
     }
   }
 }
