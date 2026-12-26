@@ -1,0 +1,35 @@
+name: AtomConnect
+options:
+  bundleIdPrefix: app.atomconnect
+  deploymentTarget: { iOS: "15.0" }
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    DEVELOPMENT_TEAM: 7PXL744AHA
+    CODE_SIGN_STYLE: Automatic
+targets:
+  AtomConnect:
+    type: application
+    platform: iOS
+    sources: [AtomConnect]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.atomconnect.client
+        MARKETING_VERSION: "1.0.0"
+        CURRENT_PROJECT_VERSION: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: AtomConnect
+        INFOPLIST_KEY_NSCameraUsageDescription: AtomConnect uses the camera for video calls.
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: AtomConnect uses the microphone for voice and video calls.
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+        INFOPLIST_KEY_UIBackgroundModes: audio
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1,2"
+    info:
+      path: AtomConnect/Info.plist
+      properties:
+        CFBundleURLTypes:
+          - CFBundleURLName: app.atomconnect.client
+            CFBundleURLSchemes: [atomconnect]
+        UIBackgroundModes: [audio]
