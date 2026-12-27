@@ -524,6 +524,9 @@
     /* Bottom sheets: --kb (set from visualViewport) lifts them above the on-screen keyboard, which iOS draws over fixed elements instead of resizing the page */
     #ctDlg, #idDlg, #wipeDlg, #pcDlg { margin:auto auto var(--kb,0px); width:100%; max-width:none; border-radius:22px 22px 0 0; border-bottom:0; max-height:calc(94vh - var(--kb,0px)); max-height:calc(94dvh - var(--kb,0px)); animation:sheetIn .22s ease-out; }
     #ctDlg, #idDlg, #wipeDlg { padding-bottom:env(safe-area-inset-bottom); }
+    /* Contacts: plain block layout like the Account sheet. The flex column used on desktop collapsed the body to nothing on some iOS versions, leaving only the title row visible */
+    #ctDlg[open] { display:block; }
+    #ctDlg .dlgb { flex:none; max-height:calc(94vh - 64px - var(--kb,0px)); max-height:calc(94dvh - 64px - var(--kb,0px)); }
     #pcDlg { padding-bottom:env(safe-area-inset-bottom); }
     #idDlg .dlgb { max-height:calc(94vh - 64px - var(--kb,0px)); max-height:calc(94dvh - 64px - var(--kb,0px)); }
     .hmh { padding-top:14px; }
