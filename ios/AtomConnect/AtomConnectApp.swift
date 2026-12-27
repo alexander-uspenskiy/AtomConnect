@@ -23,6 +23,14 @@ struct AtomConnectApp: App {
             .sheet(item: $model.shareFile) { ShareSheet(url: $0.url) }
             .sheet(item: $model.previewFile) { f in QuickLookView(url: f.url) }
             .onOpenURL { url in
+                // atomconnect://google?code=<64 hex>: Sign in with Google finished in Safari; hand the code to the page
+                if url.scheme == "atomconnect", url.host == "google" {
+                    if let code = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "code" })?.value,
+                       code.range(of: "^[0-9a-f]{64}$", options: .regularExpression) != nil {
+                        model.web.evaluateJavaScript("window.atomGoogle && window.atomGoogle('\(code)')")
+                    }
+                    return
+                }
                 // atomconnect://join/<room>
                 let room = url.lastPathComponent
                 if url.scheme == "atomconnect", room.range(of: "^[\\w-]{1,64}$", options: .regularExpression) != nil { model.load(room: room) }

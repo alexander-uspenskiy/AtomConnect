@@ -17,6 +17,7 @@
   // Admin dashboard: `npx wrangler secret put ADMIN_TOKEN` (required, else /admin/api/* answers 503).
   // Optional usage panel: also `npx wrangler secret put CF_API_TOKEN` (token with Account Analytics: Read).
   "vars": { "TURN_KEY_ID": "<YOUR_TURN_KEY_ID>", "CF_ACCOUNT_ID": "<YOUR_CF_ACCOUNT_ID>" },
+  // Optional Sign in with Google: add `"GOOGLE_CLIENT_ID": "<id>.apps.googleusercontent.com"` to vars above (see docs/GOOGLE-SIGNIN.md). Unset = button hidden.,
   // Free plan requires SQLite-backed Durable Objects
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["Room"] },

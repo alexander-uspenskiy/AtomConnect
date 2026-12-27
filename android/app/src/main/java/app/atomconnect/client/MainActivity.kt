@@ -37,6 +37,7 @@ class MainActivity : AppCompatActivity() {
     private var pageLoaded = false
     private var pendingJoin: String? = null
     private var pendingChat: String? = null
+    private var pendingGoogle: String? = null
 
     private val permLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         val req = pendingWebPermission ?: return@registerForActivityResult
@@ -136,6 +137,7 @@ class MainActivity : AppCompatActivity() {
                 v.evaluateJavascript(DOWNLOAD_HOOK, null)
                 pageLoaded = true
                 pendingJoin?.let { pendingJoin = null; v.evaluateJavascript("window.atomJoin&&atomJoin('$it')", null) }
+                pendingGoogle?.let { pendingGoogle = null; v.postDelayed({ v.evaluateJavascript("window.atomGoogle&&atomGoogle('$it')", null) }, 500) }
                 pendingChat?.let { pendingChat = null; v.postDelayed({ v.evaluateJavascript("window.atomOpenChat&&atomOpenChat('$it')", null) }, 500) }
             }
         }
@@ -179,6 +181,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun load(i: Intent? = null) {
         errorPanel.visibility = View.GONE
+        // atomconnect://google?code=<64 hex> -> hand the Sign in with Google code to the page; never reload it
+        val google = i?.data?.takeIf { it.scheme == "atomconnect" && it.host == "google" }?.getQueryParameter("code")?.takeIf { Regex("[0-9a-f]{64}").matches(it) }
+        if (google != null) {
+            if (pageLoaded) web.evaluateJavascript("window.atomGoogle&&atomGoogle('$google')", null) else pendingGoogle = google
+            if (pageLoaded || web.url != null) return
+        }
         // atomconnect://join/<room> -> that room on the configured server
         // atomconnect://chat/<userId> -> open that conversation (from a message notification)
         val chat = i?.data?.takeIf { it.scheme == "atomconnect" && it.host == "chat" }?.lastPathSegment?.takeIf { Regex("[0-9A-Za-z]{10}").matches(it) }

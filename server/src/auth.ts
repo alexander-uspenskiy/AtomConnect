@@ -6,6 +6,7 @@
 import type { Env } from "./index";
 import { sendFcm, type PushTarget } from "./push";
 import { messagesApi } from "./messages";
+import { bridgePage, b64uEncode, verifyGoogleToken } from "./google";
 
 const CORS = {
   "access-control-allow-origin": "*",
@@ -126,6 +127,22 @@ async function findUser(env: Env, q: string): Promise<{ id: string; username: st
   return USERNAME_RE.test(q) ? await env.DB.prepare("SELECT id, username FROM users WHERE username = ?1").bind(q).first<{ id: string; username: string }>() : null;
 }
 
+/** Who is signing in with Google: a direct ID token (web) or a one-time bridge code + PKCE verifier (app shells). */
+async function googleIdentity(env: Env, b: Record<string, unknown>): Promise<{ sub: string; claim?: string } | null> {
+  if (typeof b.idToken === "string") {
+    const g = await verifyGoogleToken(env, b.idToken);
+    return g && !g.nonce ? { sub: g.sub } : null; // tokens minted for the bridge carry a nonce and are only valid through it
+  }
+  if (typeof b.code === "string" && typeof b.verifier === "string" && /^[0-9a-f]{64}$/.test(b.code) && /^[A-Za-z0-9_-]{43,128}$/.test(b.verifier)) {
+    const h = await sha256(b.code);
+    const r = await env.DB.prepare("SELECT sub, challenge, expires_at FROM google_claims WHERE code_hash = ?1").bind(h).first<{ sub: string; challenge: string; expires_at: number }>();
+    if (!r || r.expires_at <= now()) return null;
+    const chal = b64uEncode(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(b.verifier))));
+    return timingEq(chal, r.challenge) ? { sub: r.sub, claim: h } : null;
+  }
+  return null;
+}
+
 export async function authApi(req: Request, env: Env, url: URL): Promise<Response> {
   const p = url.pathname, m = req.method;
   if (!env.DB) return err("accounts database not configured", 503);
@@ -204,6 +221,61 @@ export async function authApi(req: Request, env: Env, url: URL): Promise<Respons
     return json({ userId: u.id, username, token: await startSession(env, u.id, dev), recoveryCode: recoveryCode(u.id, secret) });
   }
 
+  // ---- sign in with Google (see google.ts). Public config first: clients show the button only when it is set up.
+  if (p === "/auth/config" && m === "GET") return json({ google: env.GOOGLE_CLIENT_ID || null });
+  if (p === "/auth/google/start" && m === "GET") return env.GOOGLE_CLIENT_ID ? bridgePage(env.GOOGLE_CLIENT_ID) : err("google sign-in is not configured", 503);
+
+  // The bridge page (system browser) trades a verified Google token for a one-time code bound to the app's PKCE challenge.
+  if (p === "/auth/google/claim" && m === "POST") {
+    const b = await body(), challenge = String(b.challenge || "");
+    if (!/^[A-Za-z0-9_-]{43}$/.test(challenge)) return err("bad request");
+    if (!(await allow(env, "gclaim:" + ip(req), 30, 600))) return err("too many attempts, try again in a few minutes", 429);
+    const g = await verifyGoogleToken(env, b.idToken);
+    if (!g || g.nonce !== challenge) return err("google sign-in failed", 401);
+    const code = randHex(32), t = now();
+    await env.DB.prepare("INSERT INTO google_claims(code_hash, sub, challenge, expires_at) VALUES(?1, ?2, ?3, ?4)")
+      .bind(await sha256(code), g.sub, challenge, t + 600).run();
+    return json({ code });
+  }
+
+  // Sign in, or create an account when this Google account is new (then a username is required).
+  // Proof of identity is either a Google ID token (the web client) or a one-time code + PKCE verifier (the app shells).
+  if (p === "/auth/google" && m === "POST") {
+    if (!env.GOOGLE_CLIENT_ID) return err("google sign-in is not configured", 503);
+    const b = await body(), dev = readDevice(b.device);
+    if (!dev) return err("bad device");
+    if (!(await allow(env, "gauth:" + ip(req), 40, 600))) return err("too many attempts, try again in a few minutes", 429);
+    const id = await googleIdentity(env, b);
+    if (!id) return err("google sign-in failed or expired, try again", 401);
+    const forget = () => id.claim ? env.DB.prepare("DELETE FROM google_claims WHERE code_hash = ?1").bind(id.claim).run() : Promise.resolve();
+    const u = await env.DB.prepare("SELECT id, username FROM users WHERE google_sub = ?1").bind(id.sub).first<{ id: string; username: string }>();
+    if (u) {
+      await forget();
+      return json({ userId: u.id, username: u.username, token: await startSession(env, u.id, dev) });
+    }
+    const username = String(b.username || "");
+    if (!username) return json({ needsUsername: true });
+    if (!USERNAME_RE.test(username)) return err("username: 3-20 characters, letters, digits, . _ -");
+    if (RESERVED.has(username.toLowerCase())) return err("username is reserved", 409);
+    if (!(await allow(env, "signup:" + ip(req), 5, 3600))) return err("too many signups from this network, try later", 429);
+    for (let i = 0; i < 5; i++) {
+      const uid = randB32(10);
+      try {
+        await env.DB.prepare("INSERT INTO users(id, username, auth_hash, salt, recovery_hash, created_at, google_sub) VALUES(?1, ?2, '!', '', ?3, ?4, ?5)")
+          .bind(uid, username, await sha256(randHex(32)), now(), id.sub).run();
+      } catch (e) {
+        const msg = String((e as Error).message);
+        if (msg.includes("users.username")) return err("username is taken", 409);
+        if (msg.includes("users.google_sub")) return err("this Google account already has an AtomConnect account, sign in again", 409);
+        if (msg.includes("users.id")) continue;
+        throw e;
+      }
+      await forget();
+      return json({ userId: uid, username, token: await startSession(env, uid, dev), google: true });
+    }
+    return err("could not allocate id", 503);
+  }
+
   // ---- everything below needs a session
   const me = await authed(req, env);
   if (!me) return err("not signed in", 401);
@@ -232,7 +304,28 @@ export async function authApi(req: Request, env: Env, url: URL): Promise<Respons
   if (p === "/me" && m === "GET") {
     const { results } = await env.DB.prepare("SELECT id, name, platform, created_at, last_seen FROM devices WHERE user_id = ?1 ORDER BY last_seen DESC")
       .bind(me.userId).all<{ id: string; name: string; platform: string; created_at: number; last_seen: number }>();
-    return json({ userId: me.userId, username: me.username, deviceId: me.deviceId, devices: results });
+    const row = await env.DB.prepare("SELECT google_sub, auth_hash FROM users WHERE id = ?1").bind(me.userId).first<{ google_sub: string | null; auth_hash: string }>();
+    return json({ userId: me.userId, username: me.username, deviceId: me.deviceId, devices: results, google: !!row?.google_sub, hasPassword: row?.auth_hash !== "!" });
+  }
+
+  // Link or unlink a Google account for signing in (unlinking needs a password to fall back on)
+  if (p === "/me/google" && m === "POST") {
+    if (!env.GOOGLE_CLIENT_ID) return err("google sign-in is not configured", 503);
+    if (!(await allow(env, "glink:" + me.userId, 10, 600))) return err("too many attempts, try again in a few minutes", 429);
+    const id = await googleIdentity(env, await body());
+    if (!id) return err("google sign-in failed or expired, try again", 401);
+    try {
+      await env.DB.prepare("UPDATE users SET google_sub = ?2 WHERE id = ?1").bind(me.userId, id.sub).run();
+    } catch (e) {
+      if (String((e as Error).message).includes("users.google_sub")) return err("that Google account is already used by another AtomConnect account", 409);
+      throw e;
+    }
+    if (id.claim) await env.DB.prepare("DELETE FROM google_claims WHERE code_hash = ?1").bind(id.claim).run();
+    return json({ ok: true });
+  }
+  if (p === "/me/google" && m === "DELETE") {
+    const r = await env.DB.prepare("UPDATE users SET google_sub = NULL WHERE id = ?1 AND auth_hash != '!'").bind(me.userId).run();
+    return r.meta.changes ? json({ ok: true }) : err("this account has no password: Google is the only way to sign in", 409);
   }
 
   const dm = p.match(/^\/me\/devices\/([\w-]{8,64})$/);
@@ -358,6 +451,7 @@ export async function cleanup(env: Env) {
   await env.DB.batch([
     env.DB.prepare("DELETE FROM sessions WHERE expires_at < ?1").bind(t),
     env.DB.prepare("DELETE FROM attempts WHERE t < ?1").bind(t - 86400),
+    env.DB.prepare("DELETE FROM google_claims WHERE expires_at < ?1").bind(t),
     env.DB.prepare("DELETE FROM devices WHERE last_seen < ?1").bind(t - 90 * 86400),
     env.DB.prepare("DELETE FROM messages WHERE ts < ?1").bind((t - 30 * 86400) * 1000),
   ]);

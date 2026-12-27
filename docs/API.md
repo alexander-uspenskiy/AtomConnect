@@ -42,8 +42,14 @@ Two ways to talk:
 | `POST /auth/signup` | no | `{ username, authKey, device, turnstile? }` | `{ userId, username, token, recoveryCode }`. 409 name taken/reserved. 5 per hour per IP. |
 | `POST /auth/login` | no | `{ username, authKey, device }` | `{ userId, username, token }`. 401 on wrong credentials. 10 failures per 10 min per username, then 429. |
 | `POST /auth/recover` | no | `{ username, code, authKey (new password), device }` | `{ userId, username, token, recoveryCode (new) }`. Signs out every device; old code stops working. |
+| `GET /auth/config` | no | | `{ google: "<client id>" \| null }`. Clients show "Continue with Google" only when set. See [GOOGLE-SIGNIN.md](GOOGLE-SIGNIN.md). |
+| `GET /auth/google/start?c=<challenge>` | no | | HTML bridge page for app shells (system browser). Shows Google's button, then returns to the app via `atomconnect://google?code=<64 hex>`. |
+| `POST /auth/google/claim` | no | `{ idToken, challenge }` | `{ code }`. Called by the bridge page. The token's `nonce` must equal `challenge` (43 chars base64url of SHA-256(verifier)). Code is one-time, valid 10 min. |
+| `POST /auth/google` | no | `{ device, idToken }` or `{ device, code, verifier }`, plus `username` for a new account | Known Google account: `{ userId, username, token }`. New: `{ needsUsername: true }` until `username` is sent, then `{ userId, username, token, google: true }` (no recovery code). 409 name taken/reserved. Signup shares the 5 per hour per IP limit. |
 | `POST /auth/logout` | yes | | `{ ok }` (ends this session) |
-| `GET /me` | yes | | `{ userId, username, deviceId, devices: [{id,name,platform,created_at,last_seen}] }` |
+| `GET /me` | yes | | `{ userId, username, deviceId, devices: [{id,name,platform,created_at,last_seen}], google: bool, hasPassword: bool }` |
+| `POST /me/google` | yes | `{ idToken }` or `{ code, verifier }` | links a Google account to this account. 409 if it belongs to another account. |
+| `DELETE /me/google` | yes | | unlinks Google. 409 if the account has no password (Google is its only sign-in). |
 | `DELETE /me/devices/:deviceId` | yes | | removes a device and its sessions |
 | `POST /me/password` | yes | `{ authKey (current), newAuthKey }` | signs out all other devices |
 | `POST /me/recovery` | yes | `{ authKey }` | `{ recoveryCode }` (new, old one dies) |
@@ -98,7 +104,7 @@ Room id `^[\w-]{1,64}$`, max 2 peers. Server sends `welcome {id, peers[]}`, `pee
 
 ## Data model (D1)
 
-`users(id, username UNIQUE NOCASE, auth_hash, salt, recovery_hash, created_at)`, `devices(user_id, id, name, platform, push_token, created_at, last_seen)`, `sessions(token_hash, user_id, device_id, created_at, expires_at)`, `contacts(owner_id, contact_id, alias, created_at, updated_at)`, `messages(id, to_id, from_id, body, ts)` (store-and-forward: a row exists only until the recipient acks it), `attempts(k, n, t)` for rate limits. A daily cron removes expired sessions, old counters and devices unseen for 90 days.
+`users(id, username UNIQUE NOCASE, auth_hash, salt, recovery_hash, created_at, google_sub UNIQUE)` (Google-only accounts have `auth_hash = '!'`, so password login and recovery can never match; only Google's `sub` is stored, no email), `google_claims(code_hash, sub, challenge, expires_at)` (one-time bridge codes), `devices(user_id, id, name, platform, push_token, created_at, last_seen)`, `sessions(token_hash, user_id, device_id, created_at, expires_at)`, `contacts(owner_id, contact_id, alias, created_at, updated_at)`, `messages(id, to_id, from_id, body, ts)` (store-and-forward: a row exists only until the recipient acks it), `attempts(k, n, t)` for rate limits. A daily cron removes expired sessions, old counters and devices unseen for 90 days.
 
 ## Deploying
 

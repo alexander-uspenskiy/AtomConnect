@@ -572,6 +572,12 @@
     <div class="btns"><button id="acGo">Sign in</button></div>
     <button id="acForgot" class="linkbtn" type="button">Forgot password?</button><button id="acBack" class="linkbtn" type="button" style="display:none">&#8249; Back to sign in</button>
     <p class="small">Your password never leaves this device: only a derived key is sent to the server.</p>
+    <div id="acGoogle" style="display:none">
+      <div class="small" style="text-align:center;margin:14px 0 8px">or</div>
+      <div class="btns"><button id="acGoogleBtn" class="secondary" type="button">Continue with Google</button></div>
+      <div id="acGsiBox" style="display:flex;justify-content:center;min-height:0"></div>
+      <p class="small">Google only confirms who you are. AtomConnect stores no email, name or picture, and you still choose a public username.</p>
+    </div>
   </div>
 
   <div id="acSaved" style="display:none">
@@ -588,19 +594,21 @@
     <p><b>Your devices</b></p>
     <div id="acDevices"></div>
     <hr>
-    <details><summary>Change password</summary>
+    <div class="idrow" id="acGoogleRow" style="display:none"><div><div class="lbl">Google sign-in</div><div id="acGoogleState"></div></div><button id="acGoogleLink" class="secondary" type="button"></button></div>
+    <div id="acGsiBox2" style="display:flex;justify-content:center"></div>
+    <details id="acPwBox"><summary>Change password</summary>
       <label>Current password<input id="cpOld" type="password" autocomplete="current-password"></label>
       <label>New password<input id="cpNew" type="password" autocomplete="new-password"></label>
       <div class="btns"><button id="cpGo" class="secondary">Change password</button></div>
       <p class="small">Other devices are signed out.</p>
     </details>
-    <details><summary>New recovery code</summary>
+    <details id="acRcBox"><summary>New recovery code</summary>
       <label>Password<input id="rcPw" type="password" autocomplete="current-password"></label>
       <div class="btns"><button id="rcGo" class="secondary">Generate new code</button></div>
       <p class="small">The old code stops working.</p>
     </details>
     <div class="acts2"><button id="acSwitchBtn" class="secondary">Switch account</button><button id="acOutBtn" class="dangerline">Sign out</button></div>
-    <p class="small">Signing out removes this account's message history from this device.</p>
+    <p class="small">Message history is kept on this device for 30 days, then deleted. Signing out removes it right away.</p>
   </div>
 
   <div class="err" id="idErr" role="alert"></div>
@@ -1598,21 +1606,68 @@ let acMode = 'in', pendingCode = null;
 function setMode(m) {
   acMode = m; setErr('');
   document.querySelectorAll('#acOut .seg button').forEach((b) => b.classList.toggle('on', b.dataset.mode === m));
-  $('acSeg').style.display = m === 'rec' ? 'none' : ''; $('acForgot').style.display = m === 'in' ? '' : 'none'; $('acBack').style.display = m === 'rec' ? '' : 'none';
-  $('acIntro').textContent = { in: 'Sign in to use your ID, contacts and direct calls on this device.', up: 'One ID on every device. No phone number or email needed.', rec: 'Enter your recovery code and choose a new password.' }[m];
-  $('acCodeRow').style.display = m === 'rec' ? '' : 'none'; $('acPw2Row').style.display = m === 'in' ? 'none' : '';
+  $('acSeg').style.display = m === 'rec' || m === 'g' ? 'none' : ''; $('acForgot').style.display = m === 'in' ? '' : 'none'; $('acBack').style.display = m === 'rec' || m === 'g' ? '' : 'none';
+  $('acIntro').textContent = { in: 'Sign in to use your ID, contacts and direct calls on this device.', up: 'One ID on every device. No phone number or email needed.', rec: 'Enter your recovery code and choose a new password.', g: 'Google confirmed your identity. Choose a public username for your new account.' }[m];
+  $('acCodeRow').style.display = m === 'rec' ? '' : 'none'; $('acPw2Row').style.display = m === 'in' || m === 'g' ? 'none' : '';
+  $('acPw').closest('label').style.display = $('acShowPw').closest('label').style.display = m === 'g' ? 'none' : '';
+  $('acGoogle').style.display = googleId && (m === 'in' || m === 'up') ? '' : 'none';
   $('acPwLabel').textContent = m === 'rec' ? 'New password' : 'Password';
   $('acPw').autocomplete = m === 'in' ? 'current-password' : 'new-password';
-  $('acGo').textContent = { in: 'Sign in', up: 'Create account', rec: 'Reset password' }[m];
-  $('acUserHint').textContent = m === 'up' ? '3-20 characters: letters, digits, . _ -' : ''; $('acUserHint').className = 'hint';
+  $('acGo').textContent = { in: 'Sign in', up: 'Create account', rec: 'Reset password', g: 'Create account' }[m];
+  $('acUserHint').textContent = m === 'up' || m === 'g' ? '3-20 characters: letters, digits, . _ -' : ''; $('acUserHint').className = 'hint';
 }
 document.querySelectorAll('#acOut .seg button').forEach((b) => { b.onclick = () => setMode(b.dataset.mode); });
-$('acForgot').onclick = () => setMode('rec'); $('acBack').onclick = () => setMode('in');
+$('acForgot').onclick = () => setMode('rec'); $('acBack').onclick = () => { gPending = null; setMode('in'); };
 $('acShowPw').onchange = (e) => { ['acPw', 'acPw2'].forEach((i) => { $(i).type = e.target.checked ? 'text' : 'password'; }); };let chkTimer = null;
 $('acUser').oninput = () => {
-  if (acMode !== 'up') return; clearTimeout(chkTimer); const u = $('acUser').value.trim(), h = $('acUserHint');
+  if (acMode !== 'up' && acMode !== 'g') return; clearTimeout(chkTimer); const u = $('acUser').value.trim(), h = $('acUserHint');
   if (!/^[a-z0-9][a-z0-9_.-]{2,19}$/i.test(u)) { h.textContent = '3-20 characters: letters, digits, . _ -'; h.className = 'hint'; return; }
   chkTimer = setTimeout(async () => { try { const r = await api('/users/check?username=' + encodeURIComponent(u), { method: 'GET' }); if ($('acUser').value.trim() === u) { h.textContent = r.available ? 'Available' : 'Not available'; h.className = 'hint' + (r.available ? '' : ' bad'); } } catch (_e) {} }, 400);
+};
+// ---- Sign in with Google. The web page uses Google's own button; the app shells (Android/iOS/desktop) cannot, because Google
+// blocks sign-in inside embedded WebViews: they open the server's bridge page in the system browser, which returns a one-time
+// code through atomconnect://google (PKCE: the verifier never leaves this device).
+let googleId = null, gPending = null, gsiReady = null;
+const IN_SHELL = /AtomConnect(Android|iOS|Desktop)/.test(navigator.userAgent);
+const b64u = (u8) => btoa(String.fromCharCode(...u8)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+api('/auth/config', { method: 'GET' }).then((c) => { googleId = c.google || null; setMode(acMode); renderAcct(); }).catch(() => {});
+function loadGsi() {
+  return gsiReady || (gsiReady = new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.onload = ok; s.onerror = () => { gsiReady = null; no(new Error('Could not load Google sign-in')); }; document.head.append(s); }));
+}
+// Resolves with { idToken } (web) or { code, verifier } (shell); the shell variant completes when atomGoogle() is called by native code
+async function googleProof(box) {
+  if (IN_SHELL) {
+    const v = b64u(crypto.getRandomValues(new Uint8Array(32))), c = b64u(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v))));
+    store.set('gverifier', v);
+    location.href = `${SCHEME[0]}://${SERVER}/auth/google/start?c=${c}`;
+    return null;
+  }
+  await loadGsi();
+  return new Promise((ok) => {
+    google.accounts.id.initialize({ client_id: googleId, callback: (r) => ok({ idToken: r.credential }) });
+    box.textContent = ''; google.accounts.id.renderButton(box, { theme: 'filled_blue', size: 'large', text: 'continue_with', shape: 'pill' });
+  });
+}
+async function googleSignIn(proof) {
+  let r;
+  try { r = await api('/auth/google', { body: { ...proof, device: deviceInfo() } }); } catch (err) { return setErr(err.message); }
+  if (r.needsUsername) { gPending = proof; setMode('g'); $('acUser').focus(); return; }
+  accepted(r);
+}
+$('acGoogleBtn').onclick = async (e) => {
+  setErr(''); e.target.disabled = true;
+  try { const p = await googleProof($('acGsiBox')); if (p) { $('acGoogleBtn').style.display = 'none'; await googleSignIn(p); } }
+  catch (err) { setErr(err.message); }
+  e.target.disabled = false;
+};
+// Native shells call this with the one-time code from atomconnect://google?code=...
+window.atomGoogle = async (code) => {
+  const verifier = store.get('gverifier'); store.set('gverifier', '');
+  if (!verifier || !/^[0-9a-f]{64}$/.test(code)) return callToast('Google sign-in expired, try again', 'bad');
+  const proof = { code, verifier };
+  if (acct()) { try { await authed('/me/google', { body: proof }); callToast('Google account linked', 'ok'); loadDevices(); } catch (err) { setErr(err.message); } return; }
+  if (!$('idDlg').open) { setMode('in'); renderAcct(); $('idDlg').showModal(); }
+  await googleSignIn(proof);
 };
 function renderAcct() {
   const a = acct();
@@ -1630,6 +1685,18 @@ function renderAcct() {
 async function loadDevices() {
   try {
     const me = await authed('/me', { method: 'GET' }), box = $('acDevices'); box.textContent = '';
+    const gr = $('acGoogleRow'), gb = $('acGoogleLink'); gr.style.display = googleId ? '' : 'none';
+    $('acGoogleState').textContent = me.google ? 'Linked' : 'Not linked';
+    gb.textContent = me.google ? 'Unlink' : 'Link Google'; gb.disabled = me.google && !me.hasPassword; gb.title = gb.disabled ? 'This account has no password: Google is its only sign-in' : '';
+    gb.onclick = async () => {
+      setErr(''); gb.disabled = true;
+      try {
+        if (me.google) { await authed('/me/google', { method: 'DELETE' }); loadDevices(); return; }
+        const p = await googleProof($('acGsiBox2'));
+        if (p) { await authed('/me/google', { body: p }); loadDevices(); }
+      } catch (err) { setErr(err.message); gb.disabled = false; }
+    };
+    $('acPwBox').style.display = $('acRcBox').style.display = me.hasPassword ? '' : 'none';
     for (const d of me.devices) {
       const row = document.createElement('div'); row.className = 'dev';
       const t = document.createElement('span'); t.textContent = d.name + (d.id === me.deviceId ? ' (this device)' : '');
@@ -1642,7 +1709,7 @@ async function loadDevices() {
 let welcome = '';
 function accepted(r) {
   setAcct({ userId: r.userId, username: r.username, token: r.token }); purgeOtherDbs(r.userId);
-  welcome = r.recoveryCode ? (acMode === 'up' ? 'Account created. Welcome, ' + r.username + '!' : 'Password reset. Signed in as ' + r.username) : 'Signed in as ' + r.username;
+  welcome = r.google ? 'Account created. Welcome, ' + r.username + '!' : r.recoveryCode ? (acMode === 'up' ? 'Account created. Welcome, ' + r.username + '!' : 'Password reset. Signed in as ' + r.username) : 'Signed in as ' + r.username;
   if (r.recoveryCode) pendingCode = r.recoveryCode;
   ['acPw', 'acPw2', 'acCodeIn'].forEach((i) => { $(i).value = ''; $(i).type = i === 'acCodeIn' ? 'text' : 'password'; }); $('acShowPw').checked = false; $('acNote').hidden = true;
   renderAcct(); if (!pendingCode) finishLogin();
@@ -1651,6 +1718,12 @@ function finishLogin() { const m = welcome; welcome = ''; if (!m) return; if ($(
 $('acGo').onclick = async (e) => {
   const username = $('acUser').value.trim(), pw = $('acPw').value; setErr('');
   if (!/^[a-z0-9][a-z0-9_.-]{2,19}$/i.test(username)) return setErr('Username: 3-20 characters, letters, digits, . _ -');
+  if (acMode === 'g') {
+    e.target.disabled = true;
+    try { const r = await api('/auth/google', { body: { ...gPending, username, device: deviceInfo() } }); gPending = null; accepted(r); }
+    catch (err) { setErr(err.message); if (err.status === 401) { gPending = null; setMode('in'); } }
+    e.target.disabled = false; return;
+  }
   if (pw.length < 8) return setErr('Password must be at least 8 characters');
   if (acMode !== 'in' && pw !== $('acPw2').value) return setErr('Passwords do not match');
   const label = e.target.textContent; e.target.disabled = true; e.target.textContent = 'Working...';
@@ -2100,6 +2173,29 @@ async function fileUrl(id) {
   const b = await fileGet(id); if (!b) return null;
   const u = URL.createObjectURL(b); picUrls.set(id, u); return u;
 }
+// Retention: this device's history (messages and the files they carry) is kept for 30 days, then deleted.
+// Messages that have not been delivered yet are kept so they can still be sent.
+const KEEP_MS = 30 * 86400e3;
+let pruning = false;
+async function pruneOld() {
+  if (pruning || !acct()) return 0; pruning = true;
+  try {
+    const db = await openMdb(); if (!db) return 0;
+    const cutoff = Date.now() - KEEP_MS, ids = [], files = [];
+    const all = await idbReq(db.transaction(MSG_STORE).objectStore(MSG_STORE).getAll());
+    for (const m of all) if (m.ts < cutoff && !(m.dir === 'out' && m.status !== 'sent')) { ids.push(m.id); if (m.att && m.att.f) files.push(m.att.f); }
+    if (!ids.length) return 0;
+    await new Promise((res) => {
+      const tx = db.transaction([MSG_STORE, FILE_STORE], 'readwrite'), ms = tx.objectStore(MSG_STORE), fs = tx.objectStore(FILE_STORE);
+      ids.forEach((id) => ms.delete(id)); files.forEach((f) => fs.delete(f));
+      tx.oncomplete = tx.onerror = tx.onabort = () => res();
+    });
+    for (const f of files) { memFiles.delete(f); const u = picUrls.get(f); if (u) { try { URL.revokeObjectURL(u); } catch (_e) {} picUrls.delete(f); } }
+    await loadThreads(); renderHome(); updateBadge(); if (openPeer) renderConv();
+    return ids.length;
+  } catch (_e) { return 0; } finally { pruning = false; }
+}
+setInterval(() => { pruneOld(); }, 6 * 3600e3); // long-running tabs and the always-on desktop app
 async function dbGetMsg(id) { const db = await openMdb(); return db ? idbReq(db.transaction(MSG_STORE).objectStore(MSG_STORE).get(id)) : null; }
 function dropFileCaches() { for (const u of picUrls.values()) { try { URL.revokeObjectURL(u); } catch (_e) {} } picUrls.clear(); memFiles.clear(); for (const j of xf.values()) { try { j.ctl && j.ctl.close(); } catch (_e) {} } xf.clear(); attNodes.clear(); }
 
@@ -2518,7 +2614,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && ac
 async function chatsRefresh() {
   const a = acct(); document.body.classList.toggle('signed', !!a);
   if (!a) { threads = new Map(); mdb = null; mdbUser = null; openPeer = null; hmFilter = ''; $('hmSearch').value = ''; drafts.clear(); setConvOpen(false); $('hmRows').textContent = ''; updateBadge(); return; }
-  await loadThreads(); renderHome(); updateBadge(); loadContacts(); await syncMsgs(); retryFailed();
+  await loadThreads(); await pruneOld(); renderHome(); updateBadge(); loadContacts(); await syncMsgs(); retryFailed();
 }
 
 // ---- Sign out / switch account: warn, then erase this device's copy of the account's data ----

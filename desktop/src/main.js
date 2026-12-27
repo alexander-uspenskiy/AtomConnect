@@ -42,6 +42,18 @@ function parseRoom(arg) {
   catch (_e) { return null; }
 }
 
+/** atomconnect://google?code=<64 hex>: one-time code from the Google sign-in bridge page (system browser) */
+function parseGoogle(arg) {
+  if (typeof arg !== 'string' || !arg.startsWith(SCHEME + '://google')) return null;
+  try { const u = new URL(arg); const c = u.hostname === 'google' ? u.searchParams.get('code') : null; return c && /^[0-9a-f]{64}$/.test(c) ? c : null; }
+  catch (_e) { return null; }
+}
+function openGoogle(code) {
+  showWindow();
+  const run = () => js(`window.atomGoogle && window.atomGoogle(${JSON.stringify(code)})`);
+  if (isClientUrl(win.webContents.getURL()) && !win.webContents.isLoading()) run(); else win.webContents.once('did-finish-load', () => setTimeout(run, 500));
+}
+
 function showWindow() {
   if (!win || win.isDestroyed()) return createWindow();
   if (win.isMinimized()) win.restore();
@@ -262,10 +274,12 @@ function buildAppMenu() {
 if (process.defaultApp) { if (process.argv.length >= 2) app.setAsDefaultProtocolClient(SCHEME, process.execPath, [path.resolve(process.argv[1])]); }
 else app.setAsDefaultProtocolClient(SCHEME);
 app.on('second-instance', (_e, argv) => {
+  const g = argv.map(parseGoogle).find(Boolean);
+  if (g) return openGoogle(g);
   const room = argv.map(parseRoom).find(Boolean);
   room ? openRoom(room) : showWindow();
 });
-app.on('open-url', (e, url) => { e.preventDefault(); const room = parseRoom(url); if (!app.isReady()) { app.__pendingRoom = room; return; } room ? openRoom(room) : showWindow(); });
+app.on('open-url', (e, url) => { e.preventDefault(); const g = parseGoogle(url); if (g) { if (!app.isReady()) app.__pendingGoogle = g; else openGoogle(g); return; } const room = parseRoom(url); if (!app.isReady()) { app.__pendingRoom = room; return; } room ? openRoom(room) : showWindow(); });
 app.on('activate', showWindow);
 app.on('before-quit', () => { quitting = true; });
 app.on('window-all-closed', () => { /* stay in the tray: this is what lets calls ring */ });
@@ -275,6 +289,8 @@ app.whenReady().then(async () => {
   updater.init({ getWindow: () => (win && !win.isDestroyed() ? win : null), isBusy: () => inCall, beforeInstall: () => { quitting = true; } });
   const room = app.__pendingRoom || process.argv.map(parseRoom).find(Boolean);
   if (room) win.webContents.once('did-finish-load', () => openRoom(room));
+  const g = app.__pendingGoogle || process.argv.map(parseGoogle).find(Boolean);
+  if (g) openGoogle(g);
   // First run: ringing needs the app to be running, so offer to start it at login.
   if (!prefs.loginPrompted && !startHidden) {
     prefs.loginPrompted = true;

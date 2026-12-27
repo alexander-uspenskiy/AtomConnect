@@ -16,6 +16,7 @@ export interface Env {
   INBOX: DurableObjectNamespace<Inbox>; // per-user incoming-call sockets
   DB: D1Database; // accounts (see migrations/)
   FCM_SERVICE_ACCOUNT?: string; // optional secret: Firebase service-account JSON, enables Android push for calls
+  GOOGLE_CLIENT_ID?: string; // wrangler.jsonc var: OAuth "Web application" client ID, enables Sign in with Google
   TURNSTILE_SECRET?: string; // optional secret: Cloudflare Turnstile on signup
   TURN_KEY_ID?: string; // wrangler.jsonc var: Cloudflare Realtime TURN key ID
   TURN_API_TOKEN?: string; // secret: `wrangler secret put TURN_API_TOKEN`
