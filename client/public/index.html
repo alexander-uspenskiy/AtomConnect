@@ -519,9 +519,11 @@
     #moreMenu #theme .tl, #moreMenu #linkBtn .tl, #moreMenu #ctBtn .tl { display:inline; }
     #moreMenu #theme:active, #moreMenu #linkBtn:active, #moreMenu #ctBtn:active, #moreMenu #aboutLink:active, #moreMenu #getAppLink:active { background:var(--surface2) !important; }
     #contact { display:none; }
-    #ctDlg, #idDlg, #wipeDlg, #pcDlg { margin:auto auto 0; width:100%; max-width:none; border-radius:22px 22px 0 0; border-bottom:0; max-height:94vh; max-height:94dvh; animation:sheetIn .22s ease-out; }
+    /* Bottom sheets: --kb (set from visualViewport) lifts them above the on-screen keyboard, which iOS draws over fixed elements instead of resizing the page */
+    #ctDlg, #idDlg, #wipeDlg, #pcDlg { margin:auto auto var(--kb,0px); width:100%; max-width:none; border-radius:22px 22px 0 0; border-bottom:0; max-height:calc(94vh - var(--kb,0px)); max-height:calc(94dvh - var(--kb,0px)); animation:sheetIn .22s ease-out; }
+    #ctDlg, #idDlg, #wipeDlg { padding-bottom:env(safe-area-inset-bottom); }
     #pcDlg { padding-bottom:env(safe-area-inset-bottom); }
-    #idDlg .dlgb { max-height:calc(94vh - 64px); max-height:calc(94dvh - 64px); }
+    #idDlg .dlgb { max-height:calc(94vh - 64px - var(--kb,0px)); max-height:calc(94dvh - 64px - var(--kb,0px)); }
     .hmh { padding-top:14px; }
   }
 </style>
@@ -1570,6 +1572,11 @@ const setTray = (open) => { tray.classList.toggle('open', open); $('reactBtn').c
 $('reactBtn').onclick = (e) => { e.stopPropagation(); setTray(!tray.classList.contains('open')); };
 document.addEventListener('click', (e) => { if (!tray.contains(e.target)) setTray(false); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setTray(false); });
+// Keyboard height for the bottom sheets (see --kb in the CSS). Small differences are browser toolbars, not a keyboard.
+if (window.visualViewport) {
+  const vv = visualViewport, setKb = () => { const kb = Math.round(innerHeight - vv.height - vv.offsetTop); document.documentElement.style.setProperty('--kb', (kb > 100 ? kb : 0) + 'px'); };
+  vv.addEventListener('resize', setKb); vv.addEventListener('scroll', setKb);
+}
 window.__acReady = true;
 // ---- Account: username + password, one ID on every device ----
 // The password never leaves the device: we derive a 256-bit key with PBKDF2 (salt = username) and send only that.
