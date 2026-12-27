@@ -427,6 +427,7 @@
   /* ======== UI refresh (0.10): account chip, overflow menu, welcome, sheets, toasts ======== */
   header { position:relative; }
   #moreWrap { display:contents; }
+  #verInfo { display:none; padding:6px 14px 8px; font-size:12px; line-height:1.6; color:var(--mute); user-select:text; -webkit-user-select:text; } #verInfo b { font-weight:600; color:var(--fg); }
   #moreBtn, #aboutLink, #getAppLink { display:none; }
   #moreMenu { display:contents; }
   #idBtn { display:inline-flex; align-items:center; gap:8px; padding:4px 14px 4px 4px; border-radius:999px; position:relative; flex:none; }
@@ -519,6 +520,7 @@
     #moreMenu #theme .tl, #moreMenu #linkBtn .tl, #moreMenu #ctBtn .tl { display:inline; }
     #moreMenu #theme:active, #moreMenu #linkBtn:active, #moreMenu #ctBtn:active, #moreMenu #aboutLink:active, #moreMenu #getAppLink:active { background:var(--surface2) !important; }
     #contact { display:none; }
+    #moreMenu #verInfo { display:block; }
     /* Bottom sheets: --kb (set from visualViewport) lifts them above the on-screen keyboard, which iOS draws over fixed elements instead of resizing the page */
     #ctDlg, #idDlg, #wipeDlg, #pcDlg { margin:auto auto var(--kb,0px); width:100%; max-width:none; border-radius:22px 22px 0 0; border-bottom:0; max-height:calc(94vh - var(--kb,0px)); max-height:calc(94dvh - var(--kb,0px)); animation:sheetIn .22s ease-out; }
     #ctDlg, #idDlg, #wipeDlg { padding-bottom:env(safe-area-inset-bottom); }
@@ -641,6 +643,7 @@
     <button id="theme" class="secondary" title="Theme: system / dark / light" aria-label="Theme"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v18" /><path d="M12 3a9 9 0 010 18z" fill="currentColor"/></svg><span class="tl">Theme: System</span></button>
     <a id="getAppLink" href="/download/"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 11l5 5 5-5M5 21h14"/></svg><span class="tl">Get the app</span></a>
     <a id="aboutLink" href="https://alexander-uspenskiy.github.io/AtomConnect/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg><span class="tl">About and GitHub</span></a>
+    <div id="verInfo" aria-label="Versions"><div>Client <b id="verClient"></b></div><div>App <b id="verApp"></b></div></div>
   </div></div>
   <button id="settingsBtn" class="secondary desktop-only" title="Camera, microphone and speaker">Settings</button>
   <span id="status" class="sys" style="display:none">idle</span>
@@ -745,6 +748,10 @@ $('ver').textContent = ' v' + VERSION;
 // The "Get the app" links lead to the download page, which picks Android, iPhone, Windows or Mac for the visitor; pointless inside the apps themselves
 if (window.AtomAndroid || window.AtomDesktop || /AtomConnect(iOS|Android|Desktop)/.test(navigator.userAgent)) document.querySelectorAll('#getApp, #getAppLink').forEach((a) => a.remove());
 $('ver').title = `build ${BUILD}`;
+// Menu footer: web client version, and the native app's version when running inside one (the apps put it in the user agent)
+{ const m = /AtomConnect(Android|iOS|Desktop)\/([\w.]+)/.exec(navigator.userAgent);
+  $('verClient').textContent = 'v' + VERSION + ' (' + BUILD + ')';
+  $('verApp').textContent = m ? { Android: 'Android ', iOS: 'iOS ', Desktop: 'Desktop ' }[m[1]] + m[2] : 'none (web browser)'; }
 console.info('AtomConnect client v' + VERSION);
 async function checkVersion() {
   try {

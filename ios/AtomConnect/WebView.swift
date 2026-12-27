@@ -54,7 +54,7 @@ final class WebModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
         cfg.allowsInlineMediaPlayback = true
         cfg.mediaTypesRequiringUserActionForPlayback = []
         cfg.allowsPictureInPictureMediaPlayback = true
-        cfg.applicationNameForUserAgent = "AtomConnectiOS/1.1"
+        cfg.applicationNameForUserAgent = "AtomConnectiOS/" + ((Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "1.0")
         web = WKWebView(frame: .zero, configuration: cfg)
         super.init()
         cfg.userContentController.add(self, name: "save")
