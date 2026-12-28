@@ -25,7 +25,9 @@ export interface Env {
   CF_API_TOKEN?: string; // optional secret (Account Analytics:Read) for the usage panel
 }
 
-const MAX_PEERS = 2; // 1:1 for the PoC; raise for group calls (needs SFU later)
+const MAX_PEERS = 5; // conference: a full mesh, every client sends to every other one
+// File-transfer rooms ("xf-...") are strictly two, and so is a room with a client from before conferences (no ?mesh=1)
+const PAIR = 2;
 const TURN_TTL_S = 11100; // 3 h 5 min: outlasts the clients' 3 h call limit (they end the call at 3 h)
 
 const STUN_ONLY = {
@@ -192,7 +194,7 @@ function appInfo(ua: string): { app?: string; av?: string } {
   return m ? { app: m[3] ?? m[1].toLowerCase(), av: m[2] } : {};
 }
 
-type Attachment = { id: string; room: string; seen?: number; st?: number };
+type Attachment = { id: string; room: string; seen?: number; st?: number; mesh?: boolean; prev?: string };
 const STALE_MS = 180_000; // clients ping every 30s (hidden tabs get throttled to ~60s); silent longer than this = dead
 const STATS_FIN_MIN_MS = 1_000; // final per-connection reports: just a flood guard
 const STATS_MIN_MS = 5_000; // clients report every 30s; drop anything faster (flood guard)
@@ -233,20 +235,29 @@ export class Room extends DurableObject<Env> {
     const now = Date.now();
     const u = new URL(req.url);
     const room = u.searchParams.get("room") ?? "";
-    const prev = u.searchParams.get("prev");
+    const prev = /^[\w-]{1,64}$/.exec(u.searchParams.get("prev") ?? "")?.[0] ?? null;
+    const mesh = u.searchParams.get("mesh") === "1";
     this.evictStale(prev, now);
-    if (this.live().length >= MAX_PEERS) {
-      return new Response("room full", { status: 409 });
+    const present = this.live();
+    const cap = !mesh || room.startsWith("xf-") || present.some((w) => !attOf(w)?.mesh) ? PAIR : MAX_PEERS;
+    if (present.length >= cap) {
+      // accept and close with a code of our own: a browser cannot read the status of a refused upgrade
+      const [full, end] = Object.values(new WebSocketPair());
+      end.accept();
+      end.close(4001, "room full");
+      return new Response(null, { status: 101, webSocket: full });
     }
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     const id = crypto.randomUUID();
     this.ctx.acceptWebSocket(server); // hibernation API: idle sockets cost nothing
-    server.serializeAttachment({ id, room, seen: now } satisfies Attachment);
+    server.serializeAttachment({ id, room, seen: now, mesh, ...(prev && { prev }) } satisfies Attachment);
 
     const others = this.peers(server);
-    send(server, JSON.stringify({ type: "welcome", id, peers: others.map(idOf) }));
-    for (const p of others) send(p, JSON.stringify({ type: "peer-joined", id }));
+    // prev(s): the id a reconnecting peer had before, so the others can match it to the media connection they still hold
+    const prevs = Object.fromEntries(others.flatMap((w) => { const a = attOf(w); return a?.prev ? [[a.id, a.prev]] : []; }));
+    send(server, JSON.stringify({ type: "welcome", id, peers: others.map(idOf), prevs }));
+    for (const p of others) send(p, JSON.stringify({ type: "peer-joined", id, ...(prev && { prev }) }));
 
     const ua = req.headers.get("user-agent") ?? "";
     this.notify(
@@ -270,7 +281,7 @@ export class Room extends DurableObject<Env> {
     try {
       msg = JSON.parse(data);
     } catch {
-      ws.serializeAttachment({ id: from, room, seen: now, st: att?.st } satisfies Attachment);
+      ws.serializeAttachment({ ...att, id: from, room, seen: now } satisfies Attachment);
       return;
     }
     let st = att?.st;
@@ -287,7 +298,7 @@ export class Room extends DurableObject<Env> {
     } else if (msg.type === "media-event") {
       this.notify(this.reg(room).mediaEvent(room, from, String(msg.kind ?? ""), String(msg.reason ?? "")));
     }
-    ws.serializeAttachment({ id: from, room, seen: now, st } satisfies Attachment);
+    ws.serializeAttachment({ ...att, id: from, room, seen: now, st } satisfies Attachment);
     if (msg.type === "stats" || msg.type === "media-event") return;
     if (msg.type === "ping") return send(ws, '{"type":"pong"}');
     // relay offer/answer/ice/chat to the target peer, or to everyone else
@@ -330,6 +341,10 @@ function send(ws: WebSocket, data: string) {
   try { ws.send(data); } catch { /* peer went away */ }
 }
 
+function attOf(ws: WebSocket): Attachment | null {
+  return ws.deserializeAttachment() as Attachment | null;
+}
+
 function idOf(ws: WebSocket): string {
-  return (ws.deserializeAttachment() as Attachment | null)?.id ?? "unknown";
+  return attOf(ws)?.id ?? "unknown";
 }

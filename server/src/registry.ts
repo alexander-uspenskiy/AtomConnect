@@ -284,7 +284,9 @@ export class Registry extends DurableObject<Env> {
     if (!clean) this.sql.exec("UPDATE sessions SET drops=drops+1 WHERE id=?", s.id);
     this.flush(s.id, peer);
     this.last.delete(peer);
-    const hungUp = this.rows("SELECT 1 FROM events WHERE session_id=? AND type='hangup' LIMIT 1", s.id).length > 0;
+    // In a conference an earlier hang-up only took that person out, so there it has to be a recent one to end the session
+    const since = s.peak_peers > 2 ? ts - 10_000 : 0;
+    const hungUp = this.rows("SELECT 1 FROM events WHERE session_id=? AND type='hangup' AND ts>=? LIMIT 1", s.id, since).length > 0;
     // Hang-up ends the call now. Anything else (drop, closed tab) leaves the session open for GRACE_MS so a
     // rejoin continues it; reap() ends it afterwards, and so every reconnect's traffic lands in one session.
     if (s.ended_at === null && this.present(s.id) <= 0) {

@@ -51,7 +51,7 @@ CF_ACCOUNT_ID=<your account id> scripts/cf-usage.sh [--notify]
 
 ## Notes
 
-- 1:1 calls only for now (`MAX_PEERS = 2`); group calls would need an SFU.
+- Conference calls up to 5 people (`MAX_PEERS`) as a full mesh: the speaker fills the screen and is sent in about 480p, the others in about 180p. More people would need an SFU.
 - `server/wrangler.jsonc`, `.wrangler/`, `logs/` and `.dev.vars` are git-ignored.
 
 ## License
