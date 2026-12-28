@@ -185,6 +185,13 @@ export default {
   async scheduled(_ev: ScheduledController, env: Env) { await cleanup(env); },
 };
 
+// The native apps end their user agent with "AtomConnect<App>/<version>" (desktop adds " (windows|macos)").
+// It must be read from the full string: on Android and desktop it sits past the 120 characters we keep.
+function appInfo(ua: string): { app?: string; av?: string } {
+  const m = /AtomConnect(Android|iOS|Desktop)\/([\w.-]{1,16})(?: \((windows|macos)\))?/.exec(ua);
+  return m ? { app: m[3] ?? m[1].toLowerCase(), av: m[2] } : {};
+}
+
 type Attachment = { id: string; room: string; seen?: number; st?: number };
 const STALE_MS = 180_000; // clients ping every 30s (hidden tabs get throttled to ~60s); silent longer than this = dead
 const STATS_FIN_MIN_MS = 1_000; // final per-connection reports: just a flood guard
@@ -241,9 +248,11 @@ export class Room extends DurableObject<Env> {
     send(server, JSON.stringify({ type: "welcome", id, peers: others.map(idOf) }));
     for (const p of others) send(p, JSON.stringify({ type: "peer-joined", id }));
 
+    const ua = req.headers.get("user-agent") ?? "";
     this.notify(
       this.reg(room).peerJoined(room, id, prev, now, {
-        ua: (req.headers.get("user-agent") ?? "").slice(0, 120),
+        ua: ua.slice(0, 120),
+        ...appInfo(ua),
         cc: typeof req.cf?.country === "string" ? req.cf.country : undefined,
         v: (u.searchParams.get("v") ?? "").replace(/[^\w.-]/g, "").slice(0, 16) || undefined, // page version
       }),

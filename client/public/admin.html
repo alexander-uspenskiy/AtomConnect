@@ -138,7 +138,14 @@ const ROUTE = ['', 'Direct (LAN)', 'STUN', 'TURN'];
 const badge = (g) => { const k = GRADE[g] ? g : 'n/a'; return `<span class="badge ${k === 'n/a' || k === 'solo' ? 'na' : k}"><span aria-hidden="true">${GRADE[k][0]}</span>${GRADE[k][1]}</span>`; }; // unknown/missing grade (e.g. server newer than this page) → "No data" instead of throwing
 const gb = (b) => (b >= 1e7 ? (b / 1e9).toFixed(2) + ' GB' : b > 0 ? (b / 1e6).toFixed(1) + ' MB' : '–');
 const END = { hangup: 'Ended Normal', left: 'Left', dropped: 'Dropped', timeout: 'Timed out', lost: 'Lost contact' };
-function device(ua) {
+const APP = { android: 'Android app', ios: 'iOS app', windows: 'Windows app', macos: 'Mac app', desktop: 'Desktop app' };
+// d: a peer or a join event detail ({ ua, app, av }). Native apps show as "<app> <version>", browsers as "<browser> · <OS>".
+function device(d) {
+  const ua = d.ua || '';
+  // Sessions recorded before app/av were stored: only a short (iOS) user agent still carries the app marker
+  const m = d.app ? null : /AtomConnect(Android|iOS|Desktop)\/([\w.-]+)/.exec(ua);
+  const app = d.app || (m && m[1].toLowerCase()), av = d.av || (m && m[2]);
+  if (app) return (APP[app] || 'App') + (av ? ' ' + av : '');
   if (!ua) return '';
   const b = /Edg\//.test(ua) ? 'Edge' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Browser';
   const o = /iPhone|iPad/.test(ua) ? 'iOS' : /Android/.test(ua) ? 'Android' : /Mac OS/.test(ua) ? 'macOS' : /Windows/.test(ua) ? 'Windows' : /Linux/.test(ua) ? 'Linux' : '';
@@ -274,7 +281,7 @@ const pname = (i) => 'Peer ' + 'ABCDEFGH'[i % 8];
 const pcol = (i) => `var(--s${(i % 2) + 1})`;
 function evText(e, name) {
   const d = e.detail || {}, who = name(e.peer);
-  if (e.type === 'join') return `${who} ${d.reconnect ? 'rejoined' : 'joined'}${d.cc ? ' from ' + esc(d.cc) : ''}${d.ua ? ' (' + esc(device(d.ua)) + ')' : ''}`;
+  if (e.type === 'join') return `${who} ${d.reconnect ? 'rejoined' : 'joined'}${d.cc ? ' from ' + esc(d.cc) : ''}${d.ua || d.app ? ' (' + esc(device(d)) + ')' : ''}`;
   if (e.type === 'leave') return `${who} ${d.drop ? `<b class="err">dropped</b> (code ${esc(d.code)}${d.reason ? ' ' + esc(d.reason) : ''})` : 'left'}`;
   if (e.type === 'hangup') return `${who} hung up`;
   const k = { 'ice-disconnected': '<b class="err">media disconnected</b>', 'ice-failed': '<b class="err">media connection failed</b>', 'ice-restart': 'ICE restart' }[d.kind] || esc(d.kind);
@@ -287,7 +294,7 @@ function detailView() {
   const name = (id) => (id in idx ? pname(idx[id]) : 'Peer');
   const ps = peers.map((p) => {
     const x = detail.peer_summary[p.id] || {};
-    return `<tr><td><span class="legend"><i style="background:${pcol(idx[p.id])}"></i></span>${pname(idx[p.id])} <span class="mute small">${esc(p.id.slice(0, 4))}</span></td><td>${esc(device(p.ua))}</td><td>${p.v ? 'v' + esc(p.v) : '<span class="mute" title="Page loaded before versions were reported: reload it to get stats">old</span>'}</td><td>${esc(p.cc || '')}</td>
+    return `<tr><td><span class="legend"><i style="background:${pcol(idx[p.id])}"></i></span>${pname(idx[p.id])} <span class="mute small">${esc(p.id.slice(0, 4))}</span></td><td>${esc(device(p))}</td><td>${p.v ? 'v' + esc(p.v) : '<span class="mute" title="Page loaded before versions were reported: reload it to get stats">old</span>'}</td><td>${esc(p.cc || '')}</td>
       <td>${clock(p.joined_at, true)}</td><td>${p.left_at ? clock(p.left_at, true) : '<span class="mute">present</span>'}</td><td class="n">${x.samples ?? 0}</td>
       <td class="n">${x.samples ? f1(x.avg_rtt) : '–'}</td><td class="n">${x.samples ? f1(x.p95_rtt) : '–'}</td><td class="n">${x.samples ? f1(x.max_rtt) : '–'}</td>
       <td class="n">${x.samples ? f1(x.loss_pct) + '%' : '–'}</td><td>${route(x)}</td><td class="n">${x.samples ? f1(x.avg_kbps / 1000) : '–'}</td><td class="n">${gb(x.tx_bytes)}</td><td>${esc(x.resolution || '')}</td></tr>`;

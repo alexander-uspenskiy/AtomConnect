@@ -92,7 +92,7 @@ Admin API (`/admin/api/*`, bearer `ADMIN_TOKEN`) is for the dashboard only.
 - Reconnect with backoff (1 s doubling to 30 s). After 3 failures call `GET /me` once: a 401 means the session ended, so sign out locally.
 
 ### Room signaling: `wss://<signaling>/ws?room=<room>&prev=<oldPeerId>&v=<clientVersion>`
-Room id `^[\w-]{1,64}$`, max 2 peers. Server sends `welcome {id, peers[]}`, `peer-joined {id}`, `peer-left {id}`. Clients exchange `offer`, `answer`, `ice`, `restart-request`, `hangup` with a `to` peer id. Clients also send `ping` (answered `pong`), `stats` and `media-event` for the admin dashboard. Offers/answers carry plain SDP; media is WebRTC with TURN fallback from `/ice`. The reference implementation is the `connectWs`/`newPc` code in `client/public/index.html`.
+Room id `^[\w-]{1,64}$`, max 2 peers. Server sends `welcome {id, peers[]}`, `peer-joined {id}`, `peer-left {id}`. Clients exchange `offer`, `answer`, `ice`, `restart-request`, `hangup` with a `to` peer id. Clients also send `ping` (answered `pong`), `stats` and `media-event` for the admin dashboard. The admin dashboard shows which native app each peer runs, read from the `User-Agent`: apps must end it with `AtomConnect<Android|iOS|Desktop>/<version>` (desktop adds ` (windows|macos)`). Offers/answers carry plain SDP; media is WebRTC with TURN fallback from `/ice`. The reference implementation is the `connectWs`/`newPc` code in `client/public/index.html`.
 
 ## Direct call sequence
 

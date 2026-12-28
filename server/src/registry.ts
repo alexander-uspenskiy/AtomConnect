@@ -40,7 +40,9 @@ type Row = Agg & {
   peak_peers: number; reconnects: number; drops: number; media_drops: number; ice_restarts: number;
 };
 type Ev = { ts: number; peer: string | null; type: string; detail: string | null };
-type PeerInfo = { id: string; joined_at: number; left_at: number | null; cc?: string; ua?: string; v?: string; reconnect?: boolean; prev?: string };
+// v: web client version. app/av: native app (android | ios | windows | macos) and its version, absent in browsers
+type JoinInfo = { ua?: string; cc?: string; v?: string; app?: string; av?: string };
+type PeerInfo = JoinInfo & { id: string; joined_at: number; left_at: number | null; reconnect?: boolean; prev?: string };
 
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS sessions(
@@ -247,7 +249,7 @@ export class Registry extends DurableObject<Env> {
     this.sql.exec("INSERT INTO events(session_id,ts,peer,type,detail) VALUES(?,?,?,?,?)", sid, ts, peer, type, JSON.stringify(detail));
   }
 
-  peerJoined(room: string, peer: string, prev: string | null, ts: number, info: { ua?: string; cc?: string; v?: string }) {
+  peerJoined(room: string, peer: string, prev: string | null, ts: number, info: JoinInfo) {
     this.reap(ts); // a rejoin after the grace window must start a new session, not extend a dead one
     let s = this.latest(room);
     if (s && s.ended_at === null) {
@@ -266,7 +268,7 @@ export class Registry extends DurableObject<Env> {
       this.flush(s.id, prev!);
       this.last.delete(prev!);
     }
-    this.event(s.id, ts, peer, "join", { ua: info.ua, cc: info.cc, v: info.v, ...(reconnect && { reconnect: true, prev }) });
+    this.event(s.id, ts, peer, "join", { ...info, ...(reconnect && { reconnect: true, prev }) });
     if (reconnect) this.sql.exec("UPDATE sessions SET reconnects=reconnects+1 WHERE id=?", s.id);
     const n = this.present(s.id);
     if (n > s.peak_peers) this.sql.exec("UPDATE sessions SET peak_peers=? WHERE id=?", n, s.id);
@@ -406,7 +408,7 @@ export class Registry extends DurableObject<Env> {
     for (const e of this.rows<Ev>("SELECT ts,peer,type,detail FROM events WHERE session_id=? AND type IN ('join','leave') ORDER BY id", sid)) {
       if (!e.peer) continue;
       if (e.type === "join") {
-        const d = e.detail ? (JSON.parse(e.detail) as { ua?: string; cc?: string; v?: string; reconnect?: boolean; prev?: string }) : {};
+        const d = e.detail ? (JSON.parse(e.detail) as JoinInfo & { reconnect?: boolean; prev?: string }) : {};
         map.set(e.peer, { id: e.peer, joined_at: e.ts, left_at: null, ...d });
       } else {
         const p = map.get(e.peer);

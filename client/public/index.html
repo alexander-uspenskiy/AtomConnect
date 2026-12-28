@@ -750,8 +750,8 @@
 const $ = (id) => document.getElementById(id);
 // Version: bump on each release. Deployed copy also served as /version.json
 // ({"version": "..."}) so open tabs can detect a newer deploy.
-const VERSION = '0.12.9';
-const BUILD = '2026-12-26';
+const VERSION = '0.12.10';
+const BUILD = '2026-12-28';
 $('ver').textContent = ' v' + VERSION;
 // The "Get the app" links lead to the download page, which picks Android, iPhone, Windows or Mac for the visitor; pointless inside the apps themselves
 if (window.AtomAndroid || window.AtomDesktop || /AtomConnect(iOS|Android|Desktop)/.test(navigator.userAgent)) document.querySelectorAll('#getApp, #getAppLink').forEach((a) => a.remove());
@@ -1605,6 +1605,7 @@ const deviceInfo = () => {
   if (!id) { id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join(''); store.set('did', id); }
   const app = /AtomConnectAndroid/.test(navigator.userAgent), desk = /AtomConnectDesktop\/[\d.]+ \((windows|macos)\)/.exec(navigator.userAgent);
   if (desk) return { id, platform: desk[1], name: desk[1] === 'windows' ? 'Windows app' : 'Mac app' };
+  if (/AtomConnectiOS/.test(navigator.userAgent)) return { id, platform: 'ios', name: 'iOS app' };
   return { id, platform: app ? 'android' : 'web', name: app ? 'Android app' : 'Web browser (' + (navigator.userAgentData?.platform || navigator.platform || 'unknown') + ')' };
 };
 const fmtId = (id) => id.slice(0, 5) + '-' + id.slice(5);
