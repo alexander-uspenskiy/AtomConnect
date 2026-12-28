@@ -273,24 +273,25 @@
   #pcBody .pcf .row2 { display:flex; gap:8px; } #pcBody .pcf .row2 button { flex:1; min-height:46px; }
   #pcDlg .err { color:var(--danger); font-size:13px; padding:0 16px 12px; } #pcDlg .err:empty { display:none; }
   #ctDlg .dlgb { flex:1; min-height:0; max-height:none; }
-  #ctDlg .cnt { margin-left:8px; padding:2px 9px; border-radius:999px; background:var(--surface2); color:var(--mute); font-size:12px; font-weight:600; vertical-align:middle; } #ctDlg .cnt:empty { display:none; }
   #ctDlg .err { color:var(--danger); min-height:0; font-size:13px; margin-top:8px; } #ctDlg .err:empty { display:none; }
-  #ctAdd { display:flex; flex-direction:column; gap:8px; margin:6px 0 14px; }
+  #ctDlg .ctlead { margin:2px 0 14px; color:var(--mute); font-size:14px; line-height:1.45; }
+  #ctAdd { display:flex; flex-direction:column; gap:8px; margin:0; }
   #ctAdd .ctrow { display:flex; gap:8px; } #ctAdd .ctrow .srch { flex:1; }
   #ctAdd .ctrow button[type=submit] { padding:0 22px; border-radius:12px; font-weight:600; }
   #ctAdd #ctAlias { padding:11px 14px; border-radius:12px; background:var(--surface2); border:1px solid transparent; font-size:15px; width:100%; }
   #ctAdd #ctAlias:focus { outline:0; border-color:var(--accent); background:var(--surface); }
   button.linkbtn { align-self:flex-start; background:none; color:var(--accent); border:0; padding:2px 0; font-size:13px; font-weight:500; }
-  .ctlist { margin:8px -6px 0; }
-  .ct { border-radius:12px; padding:6px; } .ct:hover { background:var(--surface2); }
-  .ctmain { display:flex; align-items:center; gap:12px; }
-  .ct .nm { flex:1; min-width:0; } .ct .nm b { display:block; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .ct .nm small { display:block; margin-top:1px; color:var(--mute); font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .ctacts { display:flex; gap:2px; flex:none; }
-  .ctpanel { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:8px 0 4px 58px; }
-  .ctpanel input { flex:1 1 140px; min-width:0; padding:9px 12px; border-radius:10px; font-size:15px; }
-  .ctpanel button { padding:8px 14px; border-radius:10px; font-size:14px; } .ctpanel .txt { flex:1 1 100%; font-size:13px; color:var(--mute); line-height:1.4; }
-  .ctnone { text-align:center; padding:26px 12px 16px; color:var(--mute); font-size:14px; line-height:1.5; } .ctnone b { display:block; color:var(--fg); font-size:16px; margin-bottom:4px; }
+  #ctDlg .ctok { display:flex; align-items:center; gap:12px; margin-top:12px; padding:10px 12px; border-radius:14px; background:var(--surface2); border:1px solid var(--accent); }
+  #ctDlg .ctok[hidden] { display:none; }
+  #ctDlg .ctok .nm, #ctDlg .ctmebox .nm { flex:1; min-width:0; } #ctDlg .nm b { display:block; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #ctDlg .nm small { display:block; margin-top:1px; color:var(--mute); font-size:12px; }
+  #ctDlg .ctok button { padding:9px 18px; border-radius:999px; font-weight:600; flex:none; }
+  #ctDlg .ctme { margin-top:22px; padding-top:16px; border-top:1px solid var(--line); }
+  #ctDlg .ctme h3 { margin:0 0 10px; font-size:12px; font-weight:600; color:var(--mute); text-transform:uppercase; letter-spacing:.06em; }
+  #ctDlg .ctmebox { display:flex; align-items:center; gap:12px; }
+  #ctDlg #ctMeId { font:600 15px ui-monospace,Menlo,monospace; letter-spacing:.06em; color:var(--fg); user-select:all; }
+  #ctDlg .ctmebox button { padding:9px 14px; border-radius:10px; font-size:14px; flex:none; }
+  #ctDlg .ctme p { margin:10px 0 0; font-size:12px; color:var(--mute); line-height:1.4; }
   #acTip { margin-top:10px; font-size:13px; }
   /* Identity dialog */
   #idDlg { border:1px solid var(--line); border-radius:14px; background:var(--surface); color:var(--fg); padding:18px; width:min(420px,92vw); }
@@ -540,21 +541,25 @@
 </div></div>
 <div id="callMsg" role="status"></div>
 
-<dialog id="ctDlg" aria-label="Contacts">
-  <div class="dlgh"><h2>Contacts<span class="cnt" id="ctCount"></span></h2><button id="ctClose" class="secondary dlgx" aria-label="Close">&times;</button></div>
+<dialog id="ctDlg" aria-label="Add contact">
+  <div class="dlgh"><h2>Add contact</h2><button id="ctClose" class="secondary dlgx" aria-label="Close">&times;</button></div>
   <div class="dlgb">
+    <p class="ctlead">Enter a username or ID. They will appear in your chats, ready to message or call.</p>
     <form id="ctAdd">
       <div class="ctrow">
-        <div class="srch flat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg><input id="ctQ" placeholder="Add by username or ID" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Username or ID"></div>
+        <div class="srch flat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg><input id="ctQ" placeholder="Username or ID" enterkeyhint="done" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Username or ID"></div>
         <button id="ctAddBtn" type="submit">Add</button>
       </div>
       <input id="ctAlias" placeholder="Display name (optional)" maxlength="40" autocomplete="off" aria-label="Display name" hidden>
       <button type="button" id="ctAliasToggle" class="linkbtn">+ Set a display name</button>
     </form>
-    <div class="srch flat" id="ctFilterWrap" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input id="ctFilter" type="search" placeholder="Search contacts" aria-label="Search contacts" autocomplete="off" spellcheck="false"></div>
-    <div id="ctList" class="ctlist"></div>
-    <div class="ctnone" id="ctEmpty" hidden><b>No contacts yet</b>Ask a friend for their username or ID, or share yours from the account dialog.</div>
     <div class="err" id="ctErr" role="alert"></div>
+    <div class="ctok" id="ctOk" role="status" hidden></div>
+    <div class="ctme">
+      <h3>Your ID</h3>
+      <div class="ctmebox"><div id="ctMePf" class="pf"></div><div class="nm"><b id="ctMeName"></b><small id="ctMeId"></small></div><button id="ctMeCopy" type="button" class="secondary">Copy</button><button id="ctMeShare" type="button" class="secondary" hidden>Share</button></div>
+      <p>Friends can add you with your username or this ID.</p>
+    </div>
   </div>
 </dialog>
 <dialog id="pcDlg" aria-label="Contact options">
@@ -641,7 +646,7 @@
   <div id="moreWrap">
   <button id="moreBtn" class="secondary" aria-label="More" aria-haspopup="true" aria-expanded="false" title="More"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>
   <div id="moreMenu" role="menu">
-    <button id="ctBtn" class="secondary" title="Contacts" aria-label="Contacts"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="10" r="2.5"/><path d="M7.5 17a4.5 4.5 0 019 0M2 8h2M2 12h2M2 16h2"/></svg><span class="tl">Contacts</span></button>
+    <button id="ctBtn" class="secondary" title="Add contact" aria-label="Add contact"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg><span class="tl">Add contact</span></button>
     <button id="linkBtn" class="secondary" title="Create invite link (uses room id, or generates one) and copy it" aria-label="Copy invite link"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 007.07 0l3-3a5 5 0 00-7.07-7.07l-1.5 1.5"/><path d="M14 11a5 5 0 00-7.07 0l-3 3a5 5 0 007.07 7.07l1.5-1.5"/></svg><span class="tl">Link</span></button>
     <button id="theme" class="secondary" title="Theme: system / dark / light" aria-label="Theme"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v18" /><path d="M12 3a9 9 0 010 18z" fill="currentColor"/></svg><span class="tl">Theme: System</span></button>
     <a id="getAppLink" href="/download/"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 11l5 5 5-5M5 21h14"/></svg><span class="tl">Get the app</span></a>
@@ -678,7 +683,7 @@
   <video id="remote" autoplay playsinline poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></video>
   <div id="hmWrap" aria-label="Chats"><div id="hmShell">
     <div id="hmList">
-      <div class="hmh"><div class="hmt"><h2>Chats</h2><small id="hmWho"></small></div><button id="hmContacts" class="icb acc" aria-label="Contacts and add contact" title="Contacts and add contact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg></button></div>
+      <div class="hmh"><div class="hmt"><h2>Chats</h2><small id="hmWho"></small></div><button id="hmContacts" class="icb acc" aria-label="Add contact" title="Add contact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg></button></div>
       <div class="srch" id="hmSearchWrap" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input id="hmSearch" type="search" placeholder="Search chats" aria-label="Search chats" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
       <div id="hmRows"></div>
       <div id="hmNoMatch" hidden>No chats match your search.</div>
@@ -1792,58 +1797,37 @@ const icb = (icon, label, fn, cls) => { const b = el('button', 'icb' + (cls ? ' 
 const avHue = (s) => { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h % 360; };
 const setPf = (e, name, seed) => { e.textContent = (String(name).match(/[a-z0-9]/i) || ['?'])[0]; e.style.setProperty('--h', avHue(seed || name)); return e; };
 const mkPf = (name, seed, cls) => setPf(el('div', 'pf' + (cls ? ' ' + cls : '')), name, seed);
-let ctQuery = '';
-function ctRow(c) {
-  const name = ctName(c), row = el('div', 'ct'), main = el('div', 'ctmain'), nm = el('div', 'nm'), panel = el('div', 'ctpanel');
-  nm.append(el('b', null, name), el('small', null, (c.alias ? c.username + ' \u00b7 ' : '') + fmtId(c.id)));
-  panel.hidden = true;
-  const menu = () => {
-    const ren = el('button', 'secondary', 'Rename'), rem = el('button', 'secondary dangerline', 'Remove'); ren.type = rem.type = 'button';
-    ren.onclick = () => {
-      const inp = el('input'); inp.value = c.alias || ''; inp.placeholder = c.username; inp.maxLength = 40; inp.setAttribute('aria-label', 'Display name');
-      const ok = el('button', null, 'Save'), no = el('button', 'secondary', 'Cancel'); ok.type = no.type = 'button';
-      const save = async () => { ok.disabled = true; ctErr(''); try { await authed('/contacts/' + c.id, { method: 'PUT', body: { alias: inp.value } }); c.alias = inp.value.trim() || null; store.set(CT_KEY, JSON.stringify(contacts)); renderContacts(); } catch (e) { ctErr(e.message); ok.disabled = false; } };
-      ok.onclick = save; no.onclick = menu; inp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } else if (e.key === 'Escape') { e.stopPropagation(); menu(); } };
-      panel.replaceChildren(inp, ok, no); inp.focus();
-    };
-    rem.onclick = () => {
-      const t = el('div', 'txt', 'Remove ' + name + ' from your contacts? Messages already on this device stay.'), no = el('button', 'secondary', 'Cancel'), yes = el('button', 'danger', 'Remove'); no.type = yes.type = 'button';
-      no.onclick = menu; yes.onclick = async () => { yes.disabled = true; ctErr(''); try { await authed('/contacts/' + c.id, { method: 'DELETE' }); contacts = contacts.filter((x) => x.id !== c.id); store.set(CT_KEY, JSON.stringify(contacts)); renderContacts(); } catch (e) { ctErr(e.message); yes.disabled = false; } };
-      panel.replaceChildren(t, no, yes);
-    };
-    panel.replaceChildren(ren, rem);
-  };
-  const more = icb('more', 'More options for ' + name, () => { panel.hidden = !panel.hidden; more.setAttribute('aria-expanded', String(!panel.hidden)); if (!panel.hidden) menu(); });
-  more.setAttribute('aria-expanded', 'false');
-  main.append(mkPf(name, c.id), nm, el('div', 'ctacts'));
-  main.lastChild.append(icb('msg', 'Message ' + name, () => window.atomOpenChat(c.id)), icb('phone', 'Call ' + name, () => callContact(c), 'acc'), more);
-  row.append(main, panel); return row;
-}
-function renderContacts() {
-  if (typeof renderHome === 'function' && acct()) renderHome();
-  const box = $('ctList'); box.textContent = '';
-  $('ctCount').textContent = contacts.length || ''; $('ctEmpty').hidden = contacts.length > 0; $('ctFilterWrap').hidden = contacts.length < 6;
-  const q = ctQuery.trim().toLowerCase();
-  const list = contacts.filter((c) => !q || (ctName(c) + ' ' + c.username + ' ' + c.id).toLowerCase().includes(q)).sort((a, b) => ctName(a).toLowerCase().localeCompare(ctName(b).toLowerCase()));
-  for (const c of list) box.append(ctRow(c));
-  if (contacts.length && !list.length) box.append(el('div', 'ctnone', 'No contacts match your search.'));
-}
+// Contacts are listed once, in Chats (every contact has a row there, with call and rename/remove).
+// This sheet only adds people and shows your own ID.
+function renderContacts() { if (typeof renderHome === 'function' && acct()) renderHome(); }
 async function loadContacts() {
   try { contacts = (await authed('/contacts', { method: 'GET' })).contacts; store.set(CT_KEY, JSON.stringify(contacts)); renderContacts(); } catch (e) { if (e.status !== 401) ctErr('Could not refresh: ' + e.message); }
 }
 $('ctBtn').onclick = () => {
   if (!acct()) { $('idBtn').click(); setErr('Sign in or create an account to use contacts'); return; }
-  ctErr(''); renderContacts(); $('ctDlg').showModal(); loadContacts();
+  ctErr(''); $('ctOk').hidden = true; ctMe(); renderContacts(); $('ctDlg').showModal(); loadContacts(); $('ctQ').focus();
 };
 $('ctClose').onclick = () => $('ctDlg').close();
-$('ctFilter').oninput = (e) => { ctQuery = e.target.value; renderContacts(); };
+function ctMe() {
+  const a = acct(); if (!a) return;
+  setPf($('ctMePf'), a.username, a.userId); $('ctMeName').textContent = a.username; $('ctMeId').textContent = fmtId(a.userId);
+  $('ctMeShare').hidden = !navigator.share;
+}
+$('ctMeCopy').onclick = async (e) => { const b = e.currentTarget; try { await navigator.clipboard.writeText(fmtId(acct().userId)); b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy'; }, 1500); } catch (_e) { ctErr('Copy failed: select the ID and copy it manually'); } };
+$('ctMeShare').onclick = () => { const a = acct(); navigator.share({ title: 'AtomConnect', text: 'Add me on AtomConnect: ' + a.username + ' (ID ' + fmtId(a.userId) + ')', url: location.origin }).catch(() => {}); };
+$('ctQ').oninput = () => { $('ctOk').hidden = true; ctErr(''); };
 $('ctAliasToggle').onclick = () => { const a = $('ctAlias'); a.hidden = !a.hidden; $('ctAliasToggle').textContent = a.hidden ? '+ Set a display name' : '\u2212 Hide display name'; if (!a.hidden) a.focus(); };
 $('ctAdd').onsubmit = async (e) => {
   e.preventDefault(); const q = $('ctQ').value.trim(); ctErr('');
   if (!q) return;
   $('ctAddBtn').disabled = true;
-  try { const c = await authed('/contacts', { body: { q, alias: $('ctAlias').value } }); $('ctQ').value = $('ctAlias').value = ''; contacts.push(c); contacts.sort((a, b) => ctName(a).toLowerCase().localeCompare(ctName(b).toLowerCase())); store.set(CT_KEY, JSON.stringify(contacts)); renderContacts(); }
-  catch (err) { ctErr(err.message); }
+  try {
+    const c = await authed('/contacts', { body: { q, alias: $('ctAlias').value } }); $('ctQ').value = $('ctAlias').value = ''; contacts.push(c); store.set(CT_KEY, JSON.stringify(contacts)); renderContacts();
+    const nm = el('div', 'nm'), go = el('button', null, 'Message'); go.type = 'button'; go.onclick = () => window.atomOpenChat(c.id);
+    nm.append(el('b', null, ctName(c)), el('small', null, 'Added to your chats'));
+    $('ctOk').replaceChildren(mkPf(ctName(c), c.id), nm, go); $('ctOk').hidden = false; $('ctQ').focus();
+  }
+  catch (err) { ctErr(err.message); $('ctOk').hidden = true; }
   $('ctAddBtn').disabled = false;
 };
 $('acTipBtn').onclick = () => $('idBtn').click();
@@ -2648,7 +2632,7 @@ async function wipeLocal(userId) {
   if (mdb) { try { mdb.close(); } catch (_e) {} mdb = null; mdbUser = null; }
   for (const n of await msgDbNames(MSGDB + userId)) await dropDb(n);
   dropFileCaches(); threads = new Map(); openPeer = null; contacts = []; store.set(CT_KEY, '[]'); drafts.clear(); setConvOpen(false);
-  ['hmRows', 'hmLog', 'ctList'].forEach((i) => { $(i).textContent = ''; }); ['hmInput', 'ctQ', 'ctAlias', 'msg'].forEach((i) => { if ($(i)) $(i).value = ''; });
+  ['hmRows', 'hmLog'].forEach((i) => { $(i).textContent = ''; }); ['hmInput', 'ctQ', 'ctAlias', 'msg'].forEach((i) => { if ($(i)) $(i).value = ''; });
 }
 async function msgStats() {
   const db = await openMdb(); if (!db) return { n: 0, unsent: 0, peers: 0 };
