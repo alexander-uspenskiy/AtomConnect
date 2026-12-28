@@ -1,0 +1,63 @@
+/* Color schemes, shared by the call page, the admin dashboard and the download page. theme.js picks one.
+   Each scheme declares a light (--l-*) and a dark (--d-*) set once; the blocks at the bottom map the set in use to the
+   tokens the pages read (--bg, --accent, ...). Any element with data-scheme previews that scheme.
+   --on-dark / --wait-* color the surfaces that are dark in both modes (call stage, waiting screen);
+   --call-* color the native incoming-call screen. All values are #rrggbb: the native apps parse them. */
+
+/* Teal, the default */
+:root, [data-scheme=teal] {
+  --l-bg:#f6f7f9; --l-surface:#ffffff; --l-surface2:#f1f3f6; --l-line:#dee2e8; --l-fg:#111827; --l-mute:#646e7d; --l-accent:#0d9488; --l-accent-fg:#ffffff;
+  --d-bg:#0b0d11; --d-surface:#13161c; --d-surface2:#1c2028; --d-line:#2a303b; --d-fg:#e6e9ee; --d-mute:#949dab; --d-accent:#2dd4bf; --d-accent-fg:#042f2e;
+  --on-dark:#2dd4bf; --on-dark-fg:#042f2e; --wait-glow:#11524c; --wait-mid:#0b1a1c; --wait-end:#06090b;
+  --call-top:#0f766e; --call-bottom:#042f2e; --call-tint:#ccfbf1; --call-tint-fg:#0f766e;
+}
+[data-scheme=ocean] {
+  --l-bg:#f4f7fb; --l-surface:#ffffff; --l-surface2:#ebf1f9; --l-line:#d6e0ee; --l-fg:#0f1b2d; --l-mute:#53637c; --l-accent:#1d64d8; --l-accent-fg:#ffffff;
+  --d-bg:#08101d; --d-surface:#0f1929; --d-surface2:#172338; --d-line:#26354f; --d-fg:#e5edf8; --d-mute:#94a5c0; --d-accent:#6cb2ff; --d-accent-fg:#04182e;
+  --on-dark:#6cb2ff; --on-dark-fg:#04182e; --wait-glow:#14427c; --wait-mid:#0a1527; --wait-end:#05080e;
+  --call-top:#1d4ed8; --call-bottom:#0b1c42; --call-tint:#dbeafe; --call-tint-fg:#1d4ed8;
+}
+[data-scheme=violet] {
+  --l-bg:#f8f6fc; --l-surface:#ffffff; --l-surface2:#f1edf9; --l-line:#e1daf0; --l-fg:#1c1530; --l-mute:#645b7c; --l-accent:#7040d6; --l-accent-fg:#ffffff;
+  --d-bg:#0f0b18; --d-surface:#181325; --d-surface2:#221b33; --d-line:#342a4c; --d-fg:#ece8f6; --d-mute:#a59cbd; --d-accent:#b79cff; --d-accent-fg:#1d0b4a;
+  --on-dark:#b79cff; --on-dark-fg:#1d0b4a; --wait-glow:#3b2378; --wait-mid:#150f29; --wait-end:#08060e;
+  --call-top:#6d28d9; --call-bottom:#220e4c; --call-tint:#ede9fe; --call-tint-fg:#6d28d9;
+}
+[data-scheme=berry] {
+  --l-bg:#fcf6f8; --l-surface:#ffffff; --l-surface2:#f8ecf1; --l-line:#eed8e1; --l-fg:#2a111c; --l-mute:#765665; --l-accent:#b81862; --l-accent-fg:#ffffff;
+  --d-bg:#140a10; --d-surface:#1f1119; --d-surface2:#2b1823; --d-line:#422634; --d-fg:#f6e7ee; --d-mute:#bc9aaa; --d-accent:#f784bd; --d-accent-fg:#3d0520;
+  --on-dark:#f784bd; --on-dark-fg:#3d0520; --wait-glow:#6e1a44; --wait-mid:#220d18; --wait-end:#0c0508;
+  --call-top:#9d174d; --call-bottom:#3d0520; --call-tint:#fce7f3; --call-tint-fg:#9d174d;
+}
+[data-scheme=amber] {
+  --l-bg:#faf8f3; --l-surface:#ffffff; --l-surface2:#f4f0e6; --l-line:#e5ddcc; --l-fg:#231a0c; --l-mute:#6c604d; --l-accent:#a05000; --l-accent-fg:#ffffff;
+  --d-bg:#100d08; --d-surface:#1a160e; --d-surface2:#252015; --d-line:#393123; --d-fg:#f3ede0; --d-mute:#ada28a; --d-accent:#fbbf24; --d-accent-fg:#2a1a00;
+  --on-dark:#fbbf24; --on-dark-fg:#2a1a00; --wait-glow:#66400a; --wait-mid:#1e1508; --wait-end:#0b0804;
+  --call-top:#92400e; --call-bottom:#2d1503; --call-tint:#fef3c7; --call-tint-fg:#92400e;
+}
+/* Graphite: neutral surfaces, no color in the chrome; a cool blue marks live things on the video */
+[data-scheme=graphite] {
+  --l-bg:#f4f4f5; --l-surface:#ffffff; --l-surface2:#ececee; --l-line:#d9d9de; --l-fg:#131316; --l-mute:#5c5c65; --l-accent:#33363d; --l-accent-fg:#ffffff;
+  --d-bg:#0a0a0b; --d-surface:#141416; --d-surface2:#1f1f22; --d-line:#313136; --d-fg:#ededef; --d-mute:#9f9fa8; --d-accent:#e2e2e8; --d-accent-fg:#141416;
+  --on-dark:#7dd3fc; --on-dark-fg:#082f49; --wait-glow:#3a3e47; --wait-mid:#141519; --wait-end:#08080a;
+  --call-top:#3f4451; --call-bottom:#0f1014; --call-tint:#e5e7eb; --call-tint-fg:#33363d;
+}
+
+/* danger is the same in every scheme: red has to keep meaning "hang up" and "delete" */
+:root { color-scheme: light; --l-danger:#b91c1c; --l-danger-fg:#ffffff; --d-danger:#f87171; --d-danger-fg:#1a0505; }
+:root, [data-scheme] {
+  --bg:var(--l-bg); --surface:var(--l-surface); --surface2:var(--l-surface2); --line:var(--l-line); --fg:var(--l-fg); --mute:var(--l-mute);
+  --accent:var(--l-accent); --accent-fg:var(--l-accent-fg); --danger:var(--l-danger); --danger-fg:var(--l-danger-fg); --card:var(--surface);
+}
+:root[data-theme=dark] { color-scheme: dark; }
+:root[data-theme=dark], :root[data-theme=dark] [data-scheme] {
+  --bg:var(--d-bg); --surface:var(--d-surface); --surface2:var(--d-surface2); --line:var(--d-line); --fg:var(--d-fg); --mute:var(--d-mute);
+  --accent:var(--d-accent); --accent-fg:var(--d-accent-fg); --danger:var(--d-danger); --danger-fg:var(--d-danger-fg);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme=light]):not([data-theme=dark]) { color-scheme: dark; }
+  :root:not([data-theme=light]):not([data-theme=dark]), :root:not([data-theme=light]):not([data-theme=dark]) [data-scheme] {
+    --bg:var(--d-bg); --surface:var(--d-surface); --surface2:var(--d-surface2); --line:var(--d-line); --fg:var(--d-fg); --mute:var(--d-mute);
+    --accent:var(--d-accent); --accent-fg:var(--d-accent-fg); --danger:var(--d-danger); --danger-fg:var(--d-danger-fg);
+  }
+}

@@ -23,6 +23,8 @@ module.exports = {
   get signalingHost() { return clean(load().signalingHost); },
   get loginPrompted() { return !!load().loginPrompted; },
   set loginPrompted(v) { load().loginPrompted = !!v; save(); },
+  get theme() { return load().theme; },
+  set theme(t) { load().theme = t; save(); },
   set(clientUrl, signalingHost) { const c = load(); c.clientUrl = clean(clientUrl); c.signalingHost = clean(signalingHost); save(); },
   reset() { const c = load(); delete c.clientUrl; delete c.signalingHost; save(); },
   /** Error message, or '' when acceptable. */

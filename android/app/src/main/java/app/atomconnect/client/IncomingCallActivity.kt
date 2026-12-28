@@ -27,6 +27,7 @@ class IncomingCallActivity : AppCompatActivity() {
         val pad = (24 * resources.displayMetrics.density).toInt()
 
         val d = resources.displayMetrics.density
+        val p = Palette.current(this)
         fun text(t: String, size: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
             text = t; textSize = size; setTextColor(color); gravity = Gravity.CENTER; setPadding(0, pad / 4, 0, pad / 4)
             if (bold) typeface = Typeface.DEFAULT_BOLD
@@ -55,13 +56,13 @@ class IncomingCallActivity : AppCompatActivity() {
             Account.answer(applicationContext, from, room, "decline"); CallNotifications.dismiss(this@IncomingCallActivity, room); finish()
         }
         val avatar = TextView(this).apply {
-            text = name.trim().take(1).uppercase(); textSize = 44f; setTextColor(0xFF0f766e.toInt()); gravity = Gravity.CENTER; typeface = Typeface.DEFAULT_BOLD
-            background = oval(0xFFccfbf1.toInt())
+            text = name.trim().take(1).uppercase(); textSize = 44f; setTextColor(p.callTintFg); gravity = Gravity.CENTER; typeface = Typeface.DEFAULT_BOLD
+            background = oval(p.callTint)
         }
         val av = (112 * d).toInt()
         setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(pad, pad * 3, pad, pad * 2)
-            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xFF0f766e.toInt(), 0xFF042f2e.toInt()))
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(p.callTop, p.callBottom))
             addView(text("Incoming call", 15f, 0xCCFFFFFF.toInt()))
             addView(View(context), LinearLayout.LayoutParams(1, pad))
             addView(avatar, LinearLayout.LayoutParams(av, av))

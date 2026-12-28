@@ -8,12 +8,14 @@
 
 /* Begin PBXBuildFile section */
 		71AA51DC141549DFF38EBA34 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 5C8E1E53A57B9CBF97A2A806 /* Assets.xcassets */; };
+		A62F7C0DE2D54CB712104F33 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1188FA74ACF7FF6C13848201 /* Theme.swift */; };
 		B7E4FE81C4A82FF342FB68EF /* AtomConnectApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3047CC69337E734E3FDB7874 /* AtomConnectApp.swift */; };
 		D1B385049106A572ABA7FAB7 /* Prefs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 662669D080A5DB9D587F0E7E /* Prefs.swift */; };
 		D4497483EA186D803385D580 /* WebView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB80EE7365926B31FD6E81B1 /* WebView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		1188FA74ACF7FF6C13848201 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		3047CC69337E734E3FDB7874 /* AtomConnectApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AtomConnectApp.swift; sourceTree = "<group>"; };
 		5C8E1E53A57B9CBF97A2A806 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		662669D080A5DB9D587F0E7E /* Prefs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Prefs.swift; sourceTree = "<group>"; };
@@ -46,6 +48,7 @@
 				3047CC69337E734E3FDB7874 /* AtomConnectApp.swift */,
 				EF6AFC0ABF78D68A2830AC4A /* Info.plist */,
 				662669D080A5DB9D587F0E7E /* Prefs.swift */,
+				1188FA74ACF7FF6C13848201 /* Theme.swift */,
 				CB80EE7365926B31FD6E81B1 /* WebView.swift */,
 			);
 			path = AtomConnect;
@@ -124,6 +127,7 @@
 			files = (
 				B7E4FE81C4A82FF342FB68EF /* AtomConnectApp.swift in Sources */,
 				D1B385049106A572ABA7FAB7 /* Prefs.swift in Sources */,
+				A62F7C0DE2D54CB712104F33 /* Theme.swift in Sources */,
 				D4497483EA186D803385D580 /* WebView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -141,8 +145,8 @@
 				INFOPLIST_FILE = AtomConnect/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = AtomConnect;
 				INFOPLIST_KEY_NSCameraUsageDescription = "AtomConnect uses the camera for video calls.";
-				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "AtomConnect saves photos you receive to your library.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "AtomConnect uses the microphone for voice and video calls.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "AtomConnect saves photos you receive to your library.";
 				INFOPLIST_KEY_UIBackgroundModes = audio;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -167,8 +171,8 @@
 				INFOPLIST_FILE = AtomConnect/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = AtomConnect;
 				INFOPLIST_KEY_NSCameraUsageDescription = "AtomConnect uses the camera for video calls.";
-				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "AtomConnect saves photos you receive to your library.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "AtomConnect uses the microphone for voice and video calls.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "AtomConnect saves photos you receive to your library.";
 				INFOPLIST_KEY_UIBackgroundModes = audio;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";

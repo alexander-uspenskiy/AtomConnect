@@ -7,16 +7,14 @@
 <meta name="theme-color" content="#0d9488">
 <title>AtomConnect admin</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/theme.css">
+<script src="/theme.js"></script>
 <style>
   /* Same surface/accent tokens as the call page; series + status colors from the dataviz reference palette */
-  :root { color-scheme: light; --bg:#f6f7f9; --surface:#fff; --surface2:#f1f3f6; --line:#dee2e8; --fg:#111827; --mute:#646e7d;
-          --accent:#0d9488; --accent-fg:#fff; --danger:#b91c1c;
-          --s1:#2a78d6; --s2:#eb6834; --grid:#e1e0d9; --axis:#c3c2b7;
-          --good:#0ca30c; --warn:#fab219; --crit:#d03b3b; --good-ink:#006300; }
-  :root[data-theme=dark] { color-scheme: dark; --bg:#0b0d11; --surface:#13161c; --surface2:#1c2028; --line:#2a303b; --fg:#e6e9ee; --mute:#949dab;
-          --accent:#2dd4bf; --accent-fg:#042f2e; --danger:#f87171; --s1:#3987e5; --s2:#d95926; --grid:#2c2c2a; --axis:#383835; --good-ink:#0ca30c; }
-  @media (prefers-color-scheme: dark) { :root:not([data-theme=light]):not([data-theme=dark]) { color-scheme: dark; --bg:#0b0d11; --surface:#13161c; --surface2:#1c2028; --line:#2a303b; --fg:#e6e9ee; --mute:#949dab;
-          --accent:#2dd4bf; --accent-fg:#042f2e; --danger:#f87171; --s1:#3987e5; --s2:#d95926; --grid:#2c2c2a; --axis:#383835; --good-ink:#0ca30c; } }
+  /* page colors come from theme.css (the scheme chosen on the call page); these are the chart and status colors */
+  :root { --s1:#2a78d6; --s2:#eb6834; --grid:#e1e0d9; --axis:#c3c2b7; --good:#0ca30c; --warn:#fab219; --crit:#d03b3b; --good-ink:#006300; }
+  :root[data-theme=dark] { --s1:#3987e5; --s2:#d95926; --grid:#2c2c2a; --axis:#383835; --good-ink:#0ca30c; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme=light]):not([data-theme=dark]) { --s1:#3987e5; --s2:#d95926; --grid:#2c2c2a; --axis:#383835; --good-ink:#0ca30c; } }
   * { box-sizing: border-box; }
   body { margin:0; font:14px ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--fg);
          padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
@@ -97,7 +95,6 @@
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} }, del: (k) => { try { localStorage.removeItem(k); } catch {} } };
-const th = store.get('theme'); if (th === 'dark' || th === 'light') document.documentElement.dataset.theme = th; // shared with the call page
 
 const SERVER = new URLSearchParams(location.search).get('server') || 'atomconnect-signaling.atomhealth.workers.dev';
 const API = (SERVER.startsWith('localhost') ? 'http://' : 'https://') + SERVER + '/admin/api/';

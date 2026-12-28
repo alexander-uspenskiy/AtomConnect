@@ -29,6 +29,7 @@ import androidx.core.view.WindowInsetsCompat
 
 class MainActivity : AppCompatActivity() {
     private lateinit var web: WebView
+    private lateinit var root: FrameLayout
     private lateinit var errorPanel: View
     private lateinit var errorText: TextView
     private lateinit var prefs: Prefs
@@ -95,19 +96,20 @@ class MainActivity : AppCompatActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         web = WebView(this)
-        errorText = TextView(this).apply { setTextColor(0xFFFFFFFF.toInt()); textSize = 16f; setPadding(48, 48, 48, 24) }
+        errorText = TextView(this).apply { textSize = 16f; setPadding(48, 48, 48, 24) }
         errorPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(0xFF0d9488.toInt()); visibility = View.GONE
+            visibility = View.GONE
             addView(errorText)
             addView(Button(context).apply { text = "Retry"; setOnClickListener { load() } })
             addView(Button(context).apply { text = "Server settings"; setOnClickListener { startActivity(Intent(context, SettingsActivity::class.java)) } })
         }
-        val root = FrameLayout(this).apply {
+        root = FrameLayout(this).apply {
             addView(web, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
             addView(errorPanel, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         }
         setContentView(root)
+        applyPalette()
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
             val b = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime())
             v.setPadding(b.left, b.top, b.right, b.bottom); insets
@@ -201,6 +203,26 @@ class MainActivity : AppCompatActivity() {
         web.loadUrl(prefs.targetUrl(room))
     }
 
+    /** Colors everything native to the scheme chosen on the page: system bars, the area behind the page, the error screen. */
+    private fun applyPalette() {
+        val p = Palette.current(this)
+        web.setBackgroundColor(p.bg)
+        paintBars(p.surface, p.dark)
+        errorPanel.setBackgroundColor(p.callTop) // a solid scheme color with white text, readable in light and dark
+        errorText.setTextColor(0xFFFFFFFF.toInt())
+        val panel = errorPanel as ViewGroup
+        for (i in 0 until panel.childCount) (panel.getChildAt(i) as? Button)?.let {
+            it.backgroundTintList = android.content.res.ColorStateList.valueOf(0xFFFFFFFF.toInt()); it.setTextColor(p.callTop)
+        }
+    }
+
+    private fun paintBars(color: Int, dark: Boolean) {
+        window.statusBarColor = color; window.navigationBarColor = color
+        root.setBackgroundColor(color) // Android 15+ draws edge to edge: this is what shows behind the bars there
+        val ctl = androidx.core.view.WindowInsetsControllerCompat(window, window.decorView)
+        ctl.isAppearanceLightStatusBars = !dark; ctl.isAppearanceLightNavigationBars = !dark
+    }
+
     private fun showError(t: String) { errorText.text = t; errorPanel.visibility = View.VISIBLE }
 
     private fun setCallActive(active: Boolean) {
@@ -249,14 +271,13 @@ class MainActivity : AppCompatActivity() {
         /** Colours the system bars to match the page (called on theme change and when a call starts or ends). */
         @JavascriptInterface
         fun setBars(color: String, dark: Boolean) {
-            runOnUiThread {
-                runCatching {
-                    val c = android.graphics.Color.parseColor(color)
-                    window.statusBarColor = c; window.navigationBarColor = c
-                    val ctl = androidx.core.view.WindowInsetsControllerCompat(window, window.decorView)
-                    ctl.isAppearanceLightStatusBars = !dark; ctl.isAppearanceLightNavigationBars = !dark
-                }
-            }
+            runOnUiThread { runCatching { paintBars(android.graphics.Color.parseColor(color), dark) } }
+        }
+
+        /** The color scheme chosen on the page (see Palette); sent on load and on every change. */
+        @JavascriptInterface
+        fun setTheme(json: String) {
+            if (Palette.save(applicationContext, json)) runOnUiThread { applyPalette() }
         }
 
         @JavascriptInterface

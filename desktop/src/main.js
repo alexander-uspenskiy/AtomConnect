@@ -3,10 +3,11 @@
 // native notifications, run at login, and the atomconnect://join/<room> deep link.
 const {
   app, BrowserWindow, Tray, Menu, Notification, ipcMain, session, shell, dialog, nativeImage,
-  powerSaveBlocker, desktopCapturer, systemPreferences,
+  powerSaveBlocker, desktopCapturer, systemPreferences, nativeTheme,
 } = require('electron');
 const path = require('path');
 const prefs = require('./prefs');
+const theme = require('./theme');
 const updater = require('./updater');
 
 const SCHEME = 'atomconnect';
@@ -90,7 +91,7 @@ function showError(msg) {
 function createWindow() {
   win = new BrowserWindow({
     width: 1100, height: 760, minWidth: 380, minHeight: 520, show: false, autoHideMenuBar: true,
-    backgroundColor: '#0b0d11', title: 'AtomConnect', icon: asset('tray@2x.png'),
+    backgroundColor: theme.colors().bg, title: 'AtomConnect', icon: asset('tray@2x.png'),
     webPreferences: {
       preload: asset('preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true,
       backgroundThrottling: false, // a hidden window must keep its inbox socket and ringtone running
@@ -155,6 +156,16 @@ function setupSession() {
   }, { useSystemPicker: true });
 }
 
+// ---------- color scheme ----------
+/** Light or dark title bar per the mode picked on the page; the scheme's background behind the windows. */
+function applyTheme() {
+  nativeTheme.themeSource = theme.current().mode;
+  paintWindows();
+}
+function paintWindows() {
+  for (const w of [win, settingsWin]) if (w && !w.isDestroyed()) w.setBackgroundColor(theme.colors().bg);
+}
+
 // ---------- native bridge (window.AtomDesktop.post) ----------
 let overlayImg = null;
 function redDot() {
@@ -198,6 +209,7 @@ ipcMain.on('atom:post', (e, msg) => {
   if (!fromClient(e) || !msg || typeof msg !== 'object') return;
   switch (msg.type) {
     case 'badge': setBadge(msg.count); break;
+    case 'theme': { const t = theme.clean(msg.theme); if (t) { prefs.theme = t; applyTheme(); } break; }
     case 'incoming': if (typeof msg.name === 'string') incomingCall(msg.name, String(msg.room || '')); break;
     case 'incoming-end': endRing(); break;
     case 'callState': {
@@ -217,6 +229,7 @@ ipcMain.on('atom:post', (e, msg) => {
     default: break;
   }
 });
+ipcMain.handle('atom:get-theme', (e) => (fromLocal(e) ? theme.current() : null));
 ipcMain.on('atom:retry', (e) => { if (fromLocal(e)) loadClient(); });
 ipcMain.on('atom:settings', (e) => { if (fromLocal(e)) openSettings(); });
 ipcMain.handle('atom:get-settings', (e) => (fromLocal(e) ? { url: prefs.clientUrl, host: prefs.signalingHost, def: prefs.DEFAULT_URL } : null));
@@ -231,6 +244,7 @@ function openSettings() {
   if (settingsWin) return settingsWin.focus();
   settingsWin = new BrowserWindow({
     width: 460, height: 360, resizable: false, minimizable: false, maximizable: false, title: 'Server settings', autoHideMenuBar: true,
+    backgroundColor: theme.colors().bg,
     parent: win && win.isVisible() ? win : undefined,
     webPreferences: { preload: asset('preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
@@ -285,7 +299,8 @@ app.on('before-quit', () => { quitting = true; });
 app.on('window-all-closed', () => { /* stay in the tray: this is what lets calls ring */ });
 
 app.whenReady().then(async () => {
-  setupSession(); buildAppMenu(); buildTray(); createWindow();
+  nativeTheme.on('updated', paintWindows);
+  setupSession(); buildAppMenu(); buildTray(); applyTheme(); createWindow();
   updater.init({ getWindow: () => (win && !win.isDestroyed() ? win : null), isBusy: () => inCall, beforeInstall: () => { quitting = true; } });
   const room = app.__pendingRoom || process.argv.map(parseRoom).find(Boolean);
   if (room) win.webContents.once('did-finish-load', () => openRoom(room));

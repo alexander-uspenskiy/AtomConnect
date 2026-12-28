@@ -12,14 +12,15 @@ struct AtomConnectApp: App {
                 WebView(model: model).ignoresSafeArea(.container, edges: .all)
                 if let err = model.error {
                     VStack(spacing: 16) {
-                        Text("Can't reach the server").font(.headline)
-                        Text(err).font(.footnote).multilineTextAlignment(.center)
-                        Button("Retry") { model.load() }.buttonStyle(.borderedProminent)
+                        Text("Can't reach the server").font(.headline).foregroundColor(model.theme.color(\.fg))
+                        Text(err).font(.footnote).multilineTextAlignment(.center).foregroundColor(model.theme.color(\.mute))
+                        Button { model.load() } label: { Text("Retry").foregroundColor(model.theme.color(\.accentFg)) }.buttonStyle(.borderedProminent)
                         Button("Server settings") { model.showSettings = true }
-                    }.padding().frame(maxWidth: .infinity, maxHeight: .infinity).background(Color(.systemBackground))
+                    }.padding().frame(maxWidth: .infinity, maxHeight: .infinity).background(model.theme.color(\.bg))
                 }
             }
-            .sheet(isPresented: $model.showSettings) { SettingsView(model: model) }
+            .tint(model.theme.color(\.accent))
+            .sheet(isPresented: $model.showSettings) { SettingsView(model: model).tint(model.theme.color(\.accent)) }
             .sheet(item: $model.shareFile) { ShareSheet(url: $0.url) }
             .sheet(item: $model.previewFile) { f in QuickLookView(url: f.url) }
             .onOpenURL { url in
@@ -36,7 +37,7 @@ struct AtomConnectApp: App {
                 if url.scheme == "atomconnect", room.range(of: "^[\\w-]{1,64}$", options: .regularExpression) != nil { model.load(room: room) }
             }
             .onChange(of: phase) { UIApplication.shared.isIdleTimerDisabled = ($0 == .active) }
-            .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
+            .onAppear { UIApplication.shared.isIdleTimerDisabled = true; model.theme.applyStyle() }
         }
     }
 }
@@ -57,9 +58,10 @@ struct SettingsView: View {
                 Section("Signaling host (optional)") {
                     TextField("empty = client default", text: $host).textInputAutocapitalization(.never).autocorrectionDisabled()
                 }
-                if let error { Text(error).foregroundColor(.red) }
+                if let error { Text(error).foregroundColor(model.theme.color(\.danger)) }
                 Button("Reset to default") { Prefs.reset(); url = Prefs.clientUrl; host = ""; }
             }
+            .modifier(ThemedForm(theme: model.theme))
             .navigationTitle("Server settings")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }

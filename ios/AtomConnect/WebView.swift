@@ -12,6 +12,7 @@ final class WebModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
     @Published var showSettings = false
     @Published var shareFile: SharedFile?
     @Published var previewFile: SharedFile?
+    @Published var theme = Theme.saved
     let web: WKWebView
 
     private static let downloadHook = """
@@ -67,6 +68,8 @@ final class WebModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
         web.allowsBackForwardNavigationGestures = false
         web.scrollView.contentInsetAdjustmentBehavior = .never
         web.scrollView.bounces = false
+        web.isOpaque = false // no white flash before the page paints
+        paintBackground()
         if #available(iOS 16.4, *) { web.isInspectable = true }
         try? AVAudioSession.sharedInstance().setCategory(.playAndRecord, mode: .videoChat, options: [.defaultToSpeaker, .allowBluetooth])
         try? AVAudioSession.sharedInstance().setActive(true)
@@ -78,6 +81,20 @@ final class WebModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
         }
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound]) { _, _ in }
         load()
+    }
+
+    /// The color behind the page, from the scheme chosen on it.
+    private func paintBackground() {
+        web.backgroundColor = theme.ui(\.bg)
+        web.scrollView.backgroundColor = theme.ui(\.bg)
+    }
+
+    func setTheme(_ t: Theme) {
+        guard t != theme else { return }
+        theme = t
+        t.save()
+        paintBackground()
+        t.applyStyle()
     }
 
     func load(room: String? = nil) {
@@ -167,6 +184,8 @@ struct WebView: UIViewRepresentable {
 extension WebModel {
     func handleAtom(_ b: [String: Any]) {
         switch b["type"] as? String {
+        case "theme":
+            if let t = Theme.from(b["theme"]) { DispatchQueue.main.async { self.setTheme(t) } }
         case "badge":
             let n = (b["count"] as? Int) ?? 0
             DispatchQueue.main.async {

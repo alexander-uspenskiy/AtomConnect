@@ -2,19 +2,20 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Download AtomConnect</title>
 <link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="/theme.css">
+<script src="/theme.js"></script>
 <style>
-  :root{color-scheme:light dark} body{margin:0;min-height:100dvh;font:16px/1.5 system-ui,sans-serif;background:#f5f6f8;color:#14171c}
-
+  body{margin:0;min-height:100dvh;font:16px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--fg)}
   main{max-width:460px;margin:0 auto;padding:24px;display:flex;flex-direction:column;gap:16px}
   header{text-align:center} header img{width:64px;height:64px;border-radius:16px} h1{margin:10px 0 2px;font-size:26px}
-  .card{padding:22px 22px;border:1px solid #e1e4ea;border-radius:20px;background:#fff;text-align:center}
-  .card.you{border-color:#0f9484;box-shadow:0 0 0 2px #0f948433}
-  h2{margin:0 0 2px;font-size:20px} .mute{color:#5d6675;margin:0 0 16px;font-size:14px}
-  .rec{display:inline-block;margin:-4px 0 10px;padding:2px 10px;border-radius:999px;background:#0f9484;color:#fff;font-size:12px;font-weight:600}
-  a.btn{display:block;padding:13px;border-radius:999px;background:#0f9484;color:#fff;font-weight:600;text-decoration:none;font-size:16px;margin-top:8px}
-  a.btn.alt{background:#e8ebf0;color:#14171c}
-  ol{text-align:left;padding-left:20px;margin:16px 0 4px;font-size:14px} small{display:block;margin-top:12px;word-break:break-all;color:#5d6675;font-size:12px}
-  @media (prefers-color-scheme:dark){body{background:#0b0d11;color:#e8ebf0}.card{background:#14171e;border-color:#262b35}small,.mute{color:#98a1b0}ol{color:#c3cad6}h2{color:#fff}a.btn.alt{background:#262b35;color:#e8ebf0}}
+  .card{padding:22px 22px;border:1px solid var(--line);border-radius:20px;background:var(--surface);text-align:center}
+  .card.you{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 20%,transparent)}
+  h2{margin:0 0 2px;font-size:20px} .mute{color:var(--mute);margin:0 0 16px;font-size:14px}
+  .rec{display:inline-block;margin:-4px 0 10px;padding:2px 10px;border-radius:999px;background:var(--accent);color:var(--accent-fg);font-size:12px;font-weight:600}
+  a.btn{display:block;padding:13px;border-radius:999px;background:var(--accent);color:var(--accent-fg);font-weight:600;text-decoration:none;font-size:16px;margin-top:8px}
+  a.btn.alt{background:var(--surface2);color:var(--fg)}
+  a{color:var(--accent)}
+  ol{text-align:left;padding-left:20px;margin:16px 0 4px;font-size:14px} small{display:block;margin-top:12px;word-break:break-all;color:var(--mute);font-size:12px}
 </style></head><body><main>
   <header><img src="/favicon.svg" alt="" width="64" height="64"><h1>Download AtomConnect</h1><p class="mute" style="margin:0">Calls and chat on every device, signed in with the same account.</p></header>
 

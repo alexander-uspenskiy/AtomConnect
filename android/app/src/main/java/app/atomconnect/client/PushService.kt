@@ -89,6 +89,7 @@ object CallNotifications {
         val decline = PendingIntent.getBroadcast(ctx, 3, extras(Intent(ctx, CallActionReceiver::class.java)), imm)
         val n = NotificationCompat.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_call)
+            .setColor(Palette.current(ctx).accent)
             .setContentTitle(name)
             .setContentText(if (unknown) "Incoming call, not in your contacts" else "Incoming call")
             .setCategory(NotificationCompat.CATEGORY_CALL)

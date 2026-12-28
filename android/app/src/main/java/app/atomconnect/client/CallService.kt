@@ -33,6 +33,7 @@ class CallService : Service() {
         )
         val n = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_call)
+            .setColor(Palette.current(this).accent)
             .setContentTitle("AtomConnect")
             .setContentText("Call in progress, tap to return")
             .setOngoing(true)
