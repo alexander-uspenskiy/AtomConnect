@@ -23,9 +23,9 @@ CI builds both on every push to `desktop/`: `.github/workflows/desktop.yml`.
 
 ## Auto-update
 
-Windows: the app checks **once, 20 seconds after it starts** (and from the tray menu, "Check for updates"), never while running. A check is one GET of `latest.yml` from the newest GitHub release (`releases/latest/download/`), so it costs no Cloudflare requests and no GitHub API quota. If a newer version exists it downloads in the background (differential, via `.blockmap`), then offers "Restart now" (deferred while a call is running) or installs when the app quits. macOS only notifies and opens the download page, because Mac auto-update requires a notarized build. Builds from before 0.1.1 have no updater and must be reinstalled once.
+The app checks 20 seconds after it starts, then every 6 hours, and on demand (tray menu "Check for updates", or the page's Update button). A check is one GET of `latest.yml` (`latest-mac.yml`) from the newest GitHub release (`releases/latest/download/`), so it costs no Cloudflare requests and no GitHub API quota. Windows: a newer version downloads in the background (differential, via `.blockmap`), then offers "Restart now" (deferred while a call is running) or installs when the app quits. macOS only offers the download page, because Mac auto-update requires a notarized build. A version you answered "Later" to is not offered again until the app restarts or you ask. Builds from before 0.1.1 have no updater and must be reinstalled once; the page's banner tells them.
 
-Ship an update: bump `version` in `desktop/package.json`, push a tag `desktop-vX.Y.Z`; CI builds, signs (if configured) and publishes the release with the update metadata.
+Ship an update: bump `version` in `desktop/package.json`, push a tag `desktop-vX.Y.Z`; CI builds, signs (if configured) and publishes the release with the update metadata. Then run `scripts/deploy-client.sh` so `releases.json` lists the new version.
 
 ## Signing
 

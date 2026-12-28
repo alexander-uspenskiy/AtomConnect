@@ -12,6 +12,9 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- self-update of the sideloaded APK (Updater.kt); remove both for a Google Play build, Play updates the app itself -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
@@ -93,5 +96,6 @@
             android:name=".SettingsActivity"
             android:exported="true"
             android:label="Server settings" />
+        <receiver android:name=".InstallReceiver" android:exported="false" />
     </application>
 </manifest>

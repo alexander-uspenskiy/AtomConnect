@@ -22,4 +22,5 @@ contextBridge.exposeInMainWorld('AtomDesktop', {
   saveSettings: (url, host) => ipcRenderer.invoke('atom:save-settings', url, host),
   resetSettings: () => ipcRenderer.invoke('atom:reset-settings'),
   platform: process.platform,
+  canUpdate: true, // the page may post {type: 'update'}
 });

@@ -127,6 +127,10 @@
   #screen { display:none; }
   #update { flex:none; display:none; background:var(--accent); color:var(--accent-fg); padding:8px 16px; font-size:14px; align-items:center; gap:12px; justify-content:space-between; }
   #update button { background:var(--accent-fg); color:var(--accent); padding:4px 10px; }
+  /* newer native app available */
+  #appUpdate { flex:none; display:none; align-items:center; gap:10px; padding:8px 16px; font-size:14px; background:var(--surface2); border-bottom:1px solid var(--line); }
+  #appUpdate span { flex:1; min-width:0; } #appUpdate button { padding:6px 12px; flex:none; }
+  body.incall #appUpdate { display:none !important; }
   header { position:relative; }
   /* One line per setting; the panel never grows past the screen and scrolls instead (100% = the header it hangs from) */
   #settings { display:none; position:absolute; z-index:20; top:calc(100% + 8px); right:16px; width:360px; max-width:calc(100vw - 16px); padding:0 6px 4px;
@@ -680,6 +684,7 @@
 </dialog>
 
 <div id="update"><span>New version available</span><button id="reload">Reload</button></div>
+<div id="appUpdate" role="status"><span id="appUpdateText"></span><button type="button" id="appUpdateGo">Update</button><button type="button" id="appUpdateLater" class="secondary">Later</button></div>
 <header>
   <h1><a class="home" href="https://alexander-uspenskiy.github.io/AtomConnect/" target="_blank" rel="noopener" title="AtomConnect website"><img src="/favicon.svg" alt="" width="22" height="22"><span class="brand">AtomConnect</span></a><span id="ver"></span></h1>
   <input id="room" placeholder="room id" size="14" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
@@ -808,7 +813,7 @@
 const $ = (id) => document.getElementById(id);
 // Version: bump on each release. Deployed copy also served as /version.json
 // ({"version": "..."}) so open tabs can detect a newer deploy.
-const VERSION = '0.14.0';
+const VERSION = '0.15.0';
 const BUILD = '2026-12-28';
 $('ver').textContent = ' v' + VERSION;
 // The "Get the app" links lead to the download page, which picks Android, iPhone, Windows or Mac for the visitor; pointless inside the apps themselves
@@ -833,8 +838,57 @@ async function checkVersion() {
   } catch (_e) {}
 }
 $('reload').onclick = () => location.reload();
-checkVersion(); setInterval(checkVersion, 5 * 60e3);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { checkVersion(); if (stream && !wakeLock) keepAwake(); } });
+
+// The native apps load this page, so it can tell an outdated app to update. releases.json lists what is published.
+// Android 0.6.0+ and desktop 0.3.0+ can install the update themselves; older ones are sent to the download.
+const appCheck = (() => {
+  const m = /AtomConnect(Android|iOS|Desktop)\/(\d+(?:\.\d+)*)/.exec(navigator.userAgent);
+  if (!m) return () => {}; // a web browser: checkVersion above already keeps it current
+  const platform = m[1], installed = m[2];
+  const older = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); return false; };
+  const text = $('appUpdateText'), go = $('appUpdateGo'), bar = $('appUpdate');
+  const inApp = () => platform === 'Android' ? !!(window.AtomAndroid && window.AtomAndroid.update) : platform === 'Desktop' && !!(window.AtomDesktop && window.AtomDesktop.canUpdate);
+  const inBrowser = () => {
+    if (platform === 'Android') location.href = 'https://alexander-uspenskiy.github.io/AtomConnect/get-android.html';
+    else window.open('/download/', '_blank');
+  };
+  let latest = '', busy = false, failed = false;
+  go.onclick = () => {
+    if (!inApp() || failed) return inBrowser();
+    if (platform === 'Android') { busy = true; go.disabled = true; text.textContent = 'Downloading the update...'; window.AtomAndroid.update(); }
+    else window.AtomDesktop.post({ type: 'update' });
+  };
+  $('appUpdateLater').onclick = () => { store.set('updateLater', JSON.stringify({ v: latest, until: Date.now() + 24 * 3600e3 })); bar.style.display = 'none'; };
+  // progress from the Android app
+  window.atomUpdate = (state, percent) => {
+    busy = state === 'downloading' || state === 'installing';
+    go.disabled = busy; failed = state === 'error';
+    go.textContent = failed ? 'Download' : 'Update';
+    text.textContent = state === 'downloading' ? 'Downloading the update... ' + percent + '%'
+      : state === 'installing' ? 'Installing. The app closes when it is done: open it again.'
+      : state === 'permission' ? 'Allow AtomConnect to install apps, then tap Update again.'
+      : state === 'current' ? 'You already have the latest version.'
+      : 'The update failed. Download it instead.';
+  };
+  return async () => {
+    if (busy) return;
+    try {
+      const r = await fetch('/releases.json', { cache: 'no-store' }); if (!r.ok) return;
+      const info = (await r.json())[platform.toLowerCase()];
+      let later = {}; try { later = JSON.parse(store.get('updateLater')) || {}; } catch (_e) {}
+      if (!info || !older(installed, info.version) || (later.v === info.version && Date.now() < later.until)) { bar.style.display = 'none'; return; }
+      if (latest === info.version && bar.style.display === 'flex') return; // keep what the banner says now
+      latest = info.version; failed = false; go.disabled = false; go.textContent = 'Update';
+      text.textContent = 'AtomConnect ' + latest + ' is available. You have ' + installed + '.';
+      if (platform === 'iOS') { go.style.display = 'none'; text.textContent += ' Reinstall the app from Xcode to update.'; }
+      bar.style.display = 'flex';
+    } catch (_e) {}
+  };
+})();
+
+const checkUpdates = () => { checkVersion(); appCheck(); };
+checkUpdates(); setInterval(checkUpdates, 5 * 60e3);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { checkUpdates(); if (stream && !wakeLock) keepAwake(); } });
 
 // Keep screen on during a call (mobile)
 let wakeLock = null;

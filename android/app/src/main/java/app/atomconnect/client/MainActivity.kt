@@ -274,6 +274,16 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread { runCatching { paintBars(android.graphics.Color.parseColor(color), dark) } }
         }
 
+        /** The page's Update button (shown when releases.json lists a newer APK); progress goes back to window.atomUpdate. */
+        @JavascriptInterface
+        fun update() {
+            runOnUiThread {
+                Updater.start(this@MainActivity, prefs.clientUrl) { state, percent ->
+                    runOnUiThread { web.evaluateJavascript("window.atomUpdate&&atomUpdate('$state',$percent)", null) }
+                }
+            }
+        }
+
         /** The color scheme chosen on the page (see Palette); sent on load and on every change. */
         @JavascriptInterface
         fun setTheme(json: String) {

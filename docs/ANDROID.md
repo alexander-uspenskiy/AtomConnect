@@ -48,4 +48,8 @@ Also set Autostart on and Battery saver to "No restrictions". Reinstalling the a
 
 ## Direct download link
 
-The signed APK is served by the client Worker: https://atomconnect-client.atomhealth.workers.dev/download/ (page) and `/download/AtomConnect.apk` (file). To publish a new release: copy `android/dist/AtomConnect-<version>.apk` to `client/public/download/AtomConnect.apk` (the .apk is gitignored), update the version, size and SHA-256 in `client/public/download/index.html`, then `wrangler deploy` in `client/`.
+The signed APK is served by the client Worker: https://atomconnect-client.atomhealth.workers.dev/download/ (page) and `/download/AtomConnect.apk` (file). To publish a new release: copy `android/dist/AtomConnect-<version>.apk` to `client/public/download/AtomConnect.apk` (the .apk is gitignored), then run `scripts/deploy-client.sh`. It writes the version, size and SHA-256 into the download page and `releases.json`, then deploys.
+
+## Updates on installed phones
+
+The web page compares the installed app with `releases.json` and shows an Update button when the published APK is newer. From 0.6.0 the app downloads it, checks the SHA-256 and runs the system installer (`Updater.kt`): the first time Android asks to allow installs from AtomConnect and to confirm; later updates can install without asking (Android 12+). Older versions are sent to the download page in the browser (through `docs/get-android.html` on GitHub Pages). The update must be signed with the same key and have a higher `versionCode`. A Google Play build must drop `Updater.kt` and its two install permissions.

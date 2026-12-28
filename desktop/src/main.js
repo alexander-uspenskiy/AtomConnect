@@ -209,6 +209,7 @@ ipcMain.on('atom:post', (e, msg) => {
   if (!fromClient(e) || !msg || typeof msg !== 'object') return;
   switch (msg.type) {
     case 'badge': setBadge(msg.count); break;
+    case 'update': updater.check(true); break;
     case 'theme': { const t = theme.clean(msg.theme); if (t) { prefs.theme = t; applyTheme(); } break; }
     case 'incoming': if (typeof msg.name === 'string') incomingCall(msg.name, String(msg.room || '')); break;
     case 'incoming-end': endRing(); break;
