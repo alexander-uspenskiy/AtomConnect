@@ -23,7 +23,7 @@ CI builds both on every push to `desktop/`: `.github/workflows/desktop.yml`.
 
 ## Auto-update
 
-The app checks 20 seconds after it starts, then every 6 hours, and on demand (tray menu "Check for updates", or the page's Update button). A check is one GET of `latest.yml` (`latest-mac.yml`) from the newest GitHub release (`releases/latest/download/`), so it costs no Cloudflare requests and no GitHub API quota. Windows: a newer version downloads in the background (differential, via `.blockmap`), then offers "Restart now" (deferred while a call is running) or installs when the app quits. macOS only offers the download page, because Mac auto-update requires a notarized build. A version you answered "Later" to is not offered again until the app restarts or you ask. Builds from before 0.1.1 have no updater and must be reinstalled once; the page's banner tells them.
+The app checks 20 seconds after it starts, then every 6 hours, and on demand (tray menu "Check for updates", or the page's Update button). A check is one GET of `latest.yml` (`latest-mac.yml`) from the newest GitHub release (`releases/latest/download/`), so it costs no Cloudflare requests and no GitHub API quota. Windows: a newer version downloads in the background (differential, via `.blockmap`), then offers "Restart now" (deferred while a call is running) or installs when the app quits. The page's **Update** button downloads, installs and restarts with no further questions (after a running call ends). macOS does the same through `src/mac-install.js`: it checks the .dmg against the sha512 in `latest-mac.yml` and swaps the app bundle, since Electron's own Mac updater requires an Apple Developer ID. The builds are ad-hoc signed, so macOS may ask for camera and microphone access again after an update. A version you answered "Later" to is not offered again until the app restarts or you ask. Builds from before 0.1.1 have no updater and must be reinstalled once; the page's banner tells them.
 
 Ship an update: bump `version` in `desktop/package.json`, push a tag `desktop-vX.Y.Z`; CI builds, signs (if configured) and publishes the release with the update metadata. Then run `scripts/deploy-client.sh` so `releases.json` lists the new version.
 
@@ -55,4 +55,4 @@ Free code signing provided by [SignPath.io](https://signpath.io), certificate by
 
 ## Not done yet
 
-Mac auto-update (needs notarization) and ringing a fully quit app (see `docs/DESKTOP-PLAN.md` phase 4).
+Notarization for macOS, and ringing a fully quit app (see `docs/DESKTOP-PLAN.md` phase 4).

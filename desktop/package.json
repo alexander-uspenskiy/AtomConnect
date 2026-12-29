@@ -1,7 +1,7 @@
 {
   "name": "atomconnect-desktop",
   "productName": "AtomConnect",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "AtomConnect desktop app for Windows and macOS (Electron shell around the hosted web client)",
   "main": "src/main.js",
   "private": true,
