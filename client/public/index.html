@@ -56,6 +56,12 @@
   #local[data-pos$=c] { left:0; right:0; margin-inline:auto; }
   #stats { position:absolute; top:12px; left:12px; z-index:3; color:#fffc; font-size:12px; font-variant-numeric:tabular-nums; background:#0006; padding:4px 10px; border-radius:999px; backdrop-filter:blur(8px); pointer-events:none; }
   #stats:empty { display:none; }
+  /* who is on the other end: app and versions */
+  #peerVer { position:absolute; left:12px; top:46px; z-index:3; max-width:calc(100% - 24px); color:#fffc; font-size:11px; line-height:1.5; white-space:pre-line; background:#0006; padding:3px 10px; border-radius:12px; backdrop-filter:blur(8px); pointer-events:none; }
+  #peerVer:empty { display:none; }
+  body.group #peerVer { top:auto; bottom:150px; }
+  #compat { display:none; position:fixed; left:12px; right:12px; bottom:150px; z-index:55; margin:0 auto; max-width:420px; gap:10px; align-items:center; background:var(--surface); color:var(--fg); border:1px solid var(--danger); border-radius:14px; padding:12px 14px; font-size:14px; box-shadow:0 10px 30px #0008; }
+  #compat.show { display:flex; } #compat span { flex:1; }
 
   /* Floating round control bar */
   .controls { position:absolute; left:50%; bottom:max(18px, env(safe-area-inset-bottom)); transform:translateX(-50%); z-index:5; display:none; align-items:center; gap:12px; padding:10px 14px;
@@ -222,6 +228,7 @@
     body.incall #status, body.incall #timer { top:0; }
     body.incall #status { left:max(12px, env(safe-area-inset-left)); } body.incall #timer { right:max(12px, env(safe-area-inset-right)); }
     body.incall #stats { top:max(44px, calc(env(safe-area-inset-top) + 36px)); }
+    body.incall:not(.group) #peerVer { top:max(76px, calc(env(safe-area-inset-top) + 68px)); }
     body.incall #tiles { top:max(44px, calc(env(safe-area-inset-top) + 40px)); gap:6px; }
     body.group.incall #local[data-pos^=t] { top:max(130px, calc(env(safe-area-inset-top) + 126px)); }
     body.incall #local[data-pos=tr] { top:max(96px, calc(env(safe-area-inset-top) + 92px)); }
@@ -242,6 +249,7 @@
     body.incall header .sys, body.incall #ver { color:#fffc; }
     body.incall header input, body.incall header button.secondary { background:#ffffff26; color:#fff; border-color:#fff3; backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); }
     body.incall #stats { top:64px; }
+    body.incall:not(.group) #peerVer { top:98px; }
     body.incall #tiles { top:64px; }
     body.group.incall #local[data-pos^=t] { top:212px; }
     body.incall #local[data-pos=tr] { top:116px; }
@@ -684,6 +692,7 @@
 </dialog>
 
 <div id="update"><span>New version available</span><button id="reload">Reload</button></div>
+<div id="compat" role="alert"><span id="compatText"></span><button type="button" id="compatGo">Update</button><button type="button" id="compatClose" class="secondary">Close</button></div>
 <div id="appUpdate" role="status"><span id="appUpdateText"></span><button type="button" id="appUpdateGo">Update</button><button type="button" id="appUpdateLater" class="secondary">Later</button></div>
 <header>
   <h1><a class="home" href="https://alexander-uspenskiy.github.io/AtomConnect/" target="_blank" rel="noopener" title="AtomConnect website"><img src="/favicon.svg" alt="" width="22" height="22"><span class="brand">AtomConnect</span></a><span id="ver"></span></h1>
@@ -755,6 +764,7 @@
   <video id="local" data-pos="br" autoplay playsinline muted></video>
   <div id="tiles" aria-label="Participants"><button class="rbtn" id="addBtn" type="button" title="Add people" aria-label="Add people"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg></button></div>
   <div id="stats"></div>
+  <div id="peerVer" aria-label="Versions on the other end"></div>
   <div class="q" id="qRemote" role="img" aria-label="Remote connection quality"><i></i><i></i><i></i><i></i></div>
   <div class="q" id="qSelf" role="img" aria-label="Your connection quality"><i></i><i></i><i></i><i></i></div>
 
@@ -813,8 +823,8 @@
 const $ = (id) => document.getElementById(id);
 // Version: bump on each release. Deployed copy also served as /version.json
 // ({"version": "..."}) so open tabs can detect a newer deploy.
-const VERSION = '0.15.1';
-const BUILD = '2026-12-28';
+const VERSION = '0.16.0';
+const BUILD = '2027-01-02';
 $('ver').textContent = ' v' + VERSION;
 // The "Get the app" links lead to the download page, which picks Android, iPhone, Windows or Mac for the visitor; pointless inside the apps themselves
 if (window.AtomAndroid || window.AtomDesktop || /AtomConnect(iOS|Android|Desktop)/.test(navigator.userAgent)) document.querySelectorAll('#getApp, #getAppLink').forEach((a) => a.remove());
@@ -946,6 +956,50 @@ const anyUp = () => [...peers.values()].some(isUp);
 const peerName = (p) => p.name || 'Guest ' + p.n;
 function broadcast(m) { const s = JSON.stringify(m); let n = 0; for (const p of peers.values()) if (dcOpen(p)) { try { p.dc.send(s); n++; } catch (_e) {} } return n; }
 function addPeer(id) { const p = { id, n: ++peerSeq, name: '', pc: null, dc: null, initiator: false, stream: null, view: null, sentView: '', orphan: false, screen: false, level: 0, attempts: 0, restarting: false, rx: null, route: '' }; peers.set(id, p); return p; }
+
+// ---- Who is on the other end -------------------------------------------------------------------------
+// Every offer and answer carries an "about" block (the server relays it untouched), so versions are known before media connects.
+// Bump PROTO when call signaling or peer messages change. Raise MIN_PEER_PROTO only for a change that stops calls
+// with older clients: both sides are then told who has to update. Clients before 0.16.0 send nothing and count as 1.
+const PROTO = 1, MIN_PEER_PROTO = 1;
+const APP_NAMES = { windows: 'Windows app', mac: 'Mac app', android: 'Android app', iphone: 'iPhone app', ipad: 'iPad app', web: 'Web browser' };
+const myAbout = (() => {
+  const ua = navigator.userAgent, m = /AtomConnect(Android|iOS|Desktop)\/(\d+(?:\.\d+)*)(?: \((windows|macos)\))?/.exec(ua);
+  const ipad = /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  const app = !m ? 'web' : m[1] === 'Android' ? 'android' : m[1] === 'iOS' ? (ipad ? 'ipad' : 'iphone') : m[3] === 'macos' ? 'mac' : 'windows';
+  const os = /Android/.test(ua) ? 'Android' : ipad ? 'iPad' : /iPhone/.test(ua) ? 'iPhone' : /Windows/.test(ua) ? 'Windows' : /Macintosh/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : '';
+  return { app, av: m ? m[2] : '', os, web: VERSION, proto: PROTO, min: MIN_PEER_PROTO };
+})();
+function cleanAbout(a) {
+  if (!a || !APP_NAMES.hasOwnProperty(a.app)) return null;
+  const ver = (v) => (/^\d{1,4}(\.\d{1,4}){0,3}$/.test(v) ? v : ''), num = (n) => (Number.isInteger(n) && n > 0 ? n : 1);
+  const os = ['Android', 'iPad', 'iPhone', 'Windows', 'macOS', 'Linux'].includes(a.os) ? a.os : '';
+  return { app: a.app, av: ver(a.av), os, web: ver(a.web), proto: num(a.proto), min: num(a.min) };
+}
+const aboutText = (a) => !a ? 'older version (no version info)'
+  : APP_NAMES[a.app] + (a.app === 'web' ? (a.os ? ' on ' + a.os : '') : a.av ? ' ' + a.av : '') + (a.web ? ' · web ' + a.web : '');
+function showVersions() {
+  const list = [...peers.values()].filter((p) => p.about !== undefined);
+  $('peerVer').textContent = list.map((p) => (peers.size > 1 ? peerName(p) + ': ' : '') + aboutText(p.about)).join('\n');
+}
+/** Which side must update before these two can talk: 'me', 'them' or ''. */
+const mustUpdate = (mine, theirs) => (mine.proto < (theirs ? theirs.min : 1) ? 'me' : (theirs ? theirs.proto : 1) < mine.min ? 'them' : '');
+function gotAbout(p, raw) {
+  const about = cleanAbout(raw), first = p.about === undefined;
+  p.about = about; showVersions();
+  if (first) log(peerName(p) + ' uses ' + aboutText(about), 'sys');
+  const who = mustUpdate(myAbout, about);
+  if (!who || p.warned) return;
+  p.warned = true;
+  $('compatText').textContent = who === 'me' ? 'This version is too old for this call. Update to connect.'
+    : peerName(p) + ' has a version that is too old to connect. Ask them to update AtomConnect.';
+  $('compatGo').hidden = who !== 'me';
+  $('compat').classList.add('show');
+  log($('compatText').textContent, 'sys');
+}
+$('compatGo').onclick = () => location.reload(); // the call code is the web client: reloading fetches the newest one
+$('compatClose').onclick = () => $('compat').classList.remove('show');
+
 // A participant whose signaling reconnected has a new id but the same media connection
 function rekey(from, to) { const p = from && peers.get(from); if (!p) return null; peers.delete(from); p.id = to; peers.set(to, p); return p; }
 
@@ -1030,9 +1084,10 @@ async function onSignal(m) {
     case 'offer': {
       const p = peers.get(m.from) || addPeer(m.from);
       if (!p.pc || m.fresh) { log(m.fresh ? 'peer rebuilt the connection' : 'new offer', 'sys'); newPc(p, await freshIce(), false); layout(); }
-      await p.pc.setRemoteDescription({ type: 'offer', sdp: m.sdp }); await setLocal(p.pc, p.pc.signalingState === 'have-remote-offer'); send({ type: 'answer', sdp: p.pc.localDescription.sdp, to: m.from }); break;
+      gotAbout(p, m.about);
+      await p.pc.setRemoteDescription({ type: 'offer', sdp: m.sdp }); await setLocal(p.pc, p.pc.signalingState === 'have-remote-offer'); send({ type: 'answer', sdp: p.pc.localDescription.sdp, to: m.from, about: myAbout }); break;
     }
-    case 'answer': { const p = peers.get(m.from); if (p && p.pc) await p.pc.setRemoteDescription({ type: 'answer', sdp: m.sdp }); break; }
+    case 'answer': { const p = peers.get(m.from); if (p) gotAbout(p, m.about); if (p && p.pc) await p.pc.setRemoteDescription({ type: 'answer', sdp: m.sdp }); break; }
     case 'ice': { const p = peers.get(m.from); if (p && p.pc && m.candidate) try { await p.pc.addIceCandidate(m.candidate); } catch (e) { console.warn(e); } break; }
   }
 }
@@ -1108,7 +1163,8 @@ function removePeer(p, report = true) {
   if (p.tile) { p.tile.remove(); p.tile = null; }
   if (pinned === p) pinned = null;
   if (focused === p) focused = null;
-  if (!peers.size) { stopTimer(); stopStats(); }
+  if (!peers.size) { stopTimer(); stopStats(); $('compat').classList.remove('show'); }
+  showVersions();
   layout();
 }
 // Argument-less setLocalDescription() needs Chrome 80+/Firefox 75+; older browsers (e.g. Windows 7 era) need an explicit offer/answer.
@@ -1116,7 +1172,7 @@ async function setLocal(pc, answer) {
   try { await pc.setLocalDescription(); if (pc.localDescription && pc.localDescription.sdp) return; } catch (_e) {}
   await pc.setLocalDescription(await (answer ? pc.createAnswer() : pc.createOffer()));
 }
-async function makeOffer(p, fresh) { const pc = p.pc; if (!pc) return; await setLocal(pc, pc.signalingState === 'have-remote-offer'); send(Object.assign({ type: 'offer', sdp: pc.localDescription.sdp, to: p.id }, fresh ? { fresh: true } : {})); }
+async function makeOffer(p, fresh) { const pc = p.pc; if (!pc) return; await setLocal(pc, pc.signalingState === 'have-remote-offer'); send(Object.assign({ type: 'offer', sdp: pc.localDescription.sdp, to: p.id, about: myAbout }, fresh ? { fresh: true } : {})); }
 
 function chatEnable() { const on = [...peers.values()].some(dcOpen); $('msg').disabled = !on; $('send').disabled = !on; $('attach').disabled = !on; $('emo').disabled = !on; }
 function setupChannel(p, ch) {
@@ -1128,7 +1184,7 @@ function setupChannel(p, ch) {
     if (p.dc !== ch) return;
     if (typeof e.data !== 'string') return onFileChunk(p, e.data);
     let m; try { m = JSON.parse(e.data); } catch (_e) { return; }
-    if (m.type === 'hello') { p.name = String(m.name || '').replace(/[^\w .-]/g, '').slice(0, 20); layout(); }
+    if (m.type === 'hello') { p.name = String(m.name || '').replace(/[^\w .-]/g, '').slice(0, 20); layout(); showVersions(); }
     if (m.type === 'chat') { const el = log(m.text, 'peer', typeof m.id === 'string' ? m.id.slice(0, 24) : ''); if (peers.size > 1) whoTag(el, p); notifyNew(); }
     if (m.type === 'msgrx' && typeof m.id === 'string') callRx(m.id.slice(0, 24), 'p' + p.n, typeof m.emoji === 'string' ? m.emoji.slice(0, 16) : '');
     if (m.type === 'reaction') playReaction(m.emoji, false, peers.size > 1 ? peerName(p) : 'peer');

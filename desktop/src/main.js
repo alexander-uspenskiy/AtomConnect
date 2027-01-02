@@ -317,7 +317,10 @@ app.on('window-all-closed', () => { /* stay in the tray: this is what lets calls
 
 app.whenReady().then(async () => {
   nativeTheme.on('updated', paintWindows);
-  setupSession(); buildAppMenu(); buildTray(); applyTheme(); createWindow();
+  setupSession(); buildAppMenu(); buildTray(); applyTheme();
+  // First start after an app update: drop cached pages so the web client is as new as the app.
+  if (prefs.lastVersion !== app.getVersion()) { await session.defaultSession.clearCache().catch(() => {}); prefs.lastVersion = app.getVersion(); }
+  createWindow();
   updater.init({ getWindow: () => (win && !win.isDestroyed() ? win : null), isBusy: () => inCall, beforeInstall: () => { quitting = true; } });
   const room = app.__pendingRoom || process.argv.map(parseRoom).find(Boolean);
   if (room) win.webContents.once('did-finish-load', () => openRoom(room));
