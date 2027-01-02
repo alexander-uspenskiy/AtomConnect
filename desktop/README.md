@@ -3,7 +3,7 @@
 Electron shell around the hosted web client, same idea as the Android and iOS apps: no media code here, calls are the web client's WebRTC. The shell adds what a browser tab can't:
 
 - **Rings when the window is closed.** Closing hides the window; the app stays in the tray (Windows) or menu bar (macOS) with the inbox socket open. An incoming call pops the window above everything for a few seconds (taskbar flash / dock bounce) and shows a notification (macOS: Accept and Decline buttons). The ringtone is the page's own.
-- **Start at login** (asked on first run, toggle in the tray menu), so the app is there to ring.
+- **Start at login** (toggle in the tray menu), so the app is there to ring. Windows checks on every manual start and offers to turn it on if it is off, including when Task Manager disabled it, until you tick "Don't ask again". macOS asks on first run only. A Windows service was not used: it runs outside the user's desktop session, so it cannot show a call.
 - Camera, mic and screen share granted only to the configured client host. Screen share on macOS needs Screen Recording permission (the app explains this).
 - `atomconnect://join/<room>` deep link, single instance, unread badge, keeps the display awake during a call, server settings (same two fields as the mobile apps).
 

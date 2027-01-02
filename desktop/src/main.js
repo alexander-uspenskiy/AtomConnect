@@ -9,6 +9,7 @@ const path = require('path');
 const prefs = require('./prefs');
 const theme = require('./theme');
 const updater = require('./updater');
+const autostart = require('./autostart');
 
 const SCHEME = 'atomconnect';
 const ROOM_RE = /^[\w-]{1,64}$/;
@@ -254,10 +255,25 @@ function openSettings() {
 }
 
 // ---------- tray, menu, login item ----------
-function setLogin(on) { app.setLoginItemSettings({ openAtLogin: on, args: on ? ['--hidden'] : [] }); buildTray(); }
+function setLogin(on) { autostart.set(app, on); buildTray(); }
+
+/** Windows: checked on every manual start, until turned on or "Don't ask again". macOS: asked on first run only. */
+async function offerAutostart() {
+  if (startHidden || autostart.enabled(app)) return;
+  if (IS_MAC ? prefs.loginPrompted : !app.isPackaged || prefs.loginDeclined) return;
+  if (IS_MAC) prefs.loginPrompted = true;
+  const r = await dialog.showMessageBox(win, {
+    type: 'question', message: 'Receive calls after your computer restarts?',
+    detail: 'AtomConnect is not set to start with your computer, so calls will not ring until you open it. It can start automatically and wait quietly in the ' + (IS_MAC ? 'menu bar' : 'system tray') + '. You can change this from its menu.',
+    buttons: ['Yes, start at login', 'Not now'], defaultId: 0, cancelId: 1,
+    checkboxLabel: IS_MAC ? undefined : "Don't ask again",
+  });
+  if (r.response === 0) setLogin(true);
+  else if (!IS_MAC && r.checkboxChecked) prefs.loginDeclined = true;
+}
 
 function buildTray() {
-  const login = app.getLoginItemSettings().openAtLogin;
+  const login = autostart.enabled(app);
   const menu = Menu.buildFromTemplate([
     { label: 'Open AtomConnect', click: showWindow },
     { type: 'separator' },
@@ -307,10 +323,5 @@ app.whenReady().then(async () => {
   if (room) win.webContents.once('did-finish-load', () => openRoom(room));
   const g = app.__pendingGoogle || process.argv.map(parseGoogle).find(Boolean);
   if (g) openGoogle(g);
-  // First run: ringing needs the app to be running, so offer to start it at login.
-  if (!prefs.loginPrompted && !startHidden) {
-    prefs.loginPrompted = true;
-    const r = await dialog.showMessageBox(win, { type: 'question', message: 'Receive calls when AtomConnect is closed?', detail: 'AtomConnect can start with your computer and wait in the ' + (IS_MAC ? 'menu bar' : 'system tray') + ' so incoming calls ring. You can change this from its menu.', buttons: ['Yes, start at login', 'No'], defaultId: 0, cancelId: 1 });
-    if (r.response === 0) setLogin(true);
-  }
+  if (!room && !g) await offerAutostart(); // not on top of a call or sign-in link being opened
 });
